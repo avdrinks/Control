@@ -91,6 +91,25 @@
     </div>
   </div>
 
+  <!-- MODAL DE PRODUCTO / COMBO MADRE (SABORES / VARIANTES) -->
+  <div id="variantesModal" class="fixed inset-0 z-50 hidden bg-black/75 items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this) cerrarModalVariantes()">
+    <div class="card rounded-t-2xl sm:rounded-2xl p-5 w-full sm:max-w-md shadow-2xl flex flex-col gap-3 max-h-[85vh] border border-gray-800">
+      <div class="flex justify-between items-start border-b border-gray-800 pb-3 gap-2">
+        <div class="min-w-0">
+          <span id="modalVarBadge" class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300">PRODUCTO MADRE</span>
+          <h3 id="modalVarTitulo" class="font-bold text-base mt-1 text-white leading-snug">Elegí una opción</h3>
+          <p id="modalVarSub" class="text-xs text-gray-400 mt-0.5"></p>
+        </div>
+        <button onclick="cerrarModalVariantes()" class="text-gray-400 hover:text-white text-xl font-bold px-2 py-1 leading-none">✕</button>
+      </div>
+
+      <input type="text" id="buscarVarianteInput" oninput="filtrarVariantesModal()" placeholder="Filtrar sabor o variante..."
+        class="hidden w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-400">
+
+      <div id="modalVarLista" class="overflow-y-auto flex flex-col gap-2 pr-1"></div>
+    </div>
+  </div>
+
   <!-- Navbar Superior -->
   <header class="card border-b border-gray-800 px-3 sm:px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sticky top-0 z-30">
     <div class="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -129,11 +148,16 @@
         <div class="flex gap-2">
           <input type="text" id="buscarPOS" oninput="renderCatalogo()" placeholder="Buscar producto o combo..."
             class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-400">
-          <select id="filtroTipo" onchange="renderCatalogo()" class="bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm">
+          <select id="filtroTipo" onchange="renderCatalogo()" class="bg-gray-900 border border-gray-700 rounded-lg px-2.5 sm:px-3 py-2 text-sm shrink-0">
             <option value="todos">Todos</option>
             <option value="combos">Solo Combos</option>
             <option value="productos">Solo Productos</option>
           </select>
+          <button type="button" id="btnAgruparMadre" onclick="toggleAgrupadoMadre()"
+            class="bg-cyan-950/70 border border-cyan-700 text-cyan-300 hover:bg-cyan-900/60 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold shrink-0 transition"
+            title="Alternar vista agrupada por producto/combo madre">
+            📦 Madre
+          </button>
         </div>
 
         <div id="catalogoGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3 lg:max-h-[70vh] lg:overflow-y-auto lg:pr-1"></div>
@@ -543,7 +567,7 @@
     ];
 
     let state = {
-      apiUrl: localStorage.getItem('pos_api_url_v4') || 'https://script.google.com/macros/s/AKfycby2BmmgwzaT97KTwM6hPPN0gkVweAXr9uM08LP5iM8Pd_vzT8LmzY2r8HP5SXzqVgdb3g/exec',
+      apiUrl: localStorage.getItem('pos_api_url_madre_v1') || 'https://script.google.com/macros/s/AKfycby2BmmgwzaT97KTwM6hPPN0gkVweAXr9uM08LP5iM8Pd_vzT8LmzY2r8HP5SXzqVgdb3g/exec',
       usuarioActivo: JSON.parse(sessionStorage.getItem('pos_usuario_activo') || 'null'),
       productos: [],
       combos: [],
@@ -631,7 +655,7 @@
     async function guardarConfigDesdeLogin() {
       state.apiUrl = limpiarApiUrl(document.getElementById('loginApiUrlInput').value);
       document.getElementById('apiUrlInput').value = state.apiUrl;
-      localStorage.setItem('pos_api_url_v4', state.apiUrl);
+      localStorage.setItem('pos_api_url_madre_v1', state.apiUrl);
       showToast('URL guardada. Sincronizando...');
       await cargarDatos();
       aplicarEstadoSesion();
@@ -706,7 +730,7 @@
     async function guardarConfig() {
       state.apiUrl = limpiarApiUrl(document.getElementById('apiUrlInput').value);
       document.getElementById('loginApiUrlInput').value = state.apiUrl;
-      localStorage.setItem('pos_api_url_v4', state.apiUrl);
+      localStorage.setItem('pos_api_url_madre_v1', state.apiUrl);
       showToast('URL guardada. Sincronizando...');
       await cargarDatos();
     }
@@ -951,52 +975,412 @@
       renderListaUsuarios();
     }
 
-    // ==================== LÓGICA POS ====================
+    // ==================== LÓGICA POS (PRODUCTOS Y COMBOS MADRE) ====================
+    let agruparPorMadre = true;
+    let grupoActualModal = null;
+
+    function normalizarTexto(txt) {
+      return String(txt || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    const FAMILIAS_COMPUESTAS = [
+      { prefix: 'new style evo ', madre: 'New Style Evo' },
+      { prefix: 'new style ', madre: 'New Style' },
+      { prefix: 'plato volador ', madre: 'Plato Volador' },
+      { prefix: 'dr lemon ', madre: 'Dr Lemon' },
+      { prefix: 'red point ', madre: 'Red Point' }
+    ];
+
+    const PALABRAS_IGNORAR_MADRE = new Set([
+      'lata', 'laton', 'agua', 'botella', 'caja', 'pack', 'combo', 'promo', 'bolsa', 'hielo'
+    ]);
+
+    function capitalizarTitulo(txt) {
+      return String(txt || '').replace(/\b\w/g, l => l.toUpperCase());
+    }
+
+    function obtenerFamiliasAutomaticas() {
+      const conteoPrimeraPalabra = new Map();
+      const labelPrimeraPalabra = new Map();
+
+      state.productos.forEach(p => {
+        const nombre = String(p.Nombre || '').trim();
+        const lower = normalizarTexto(nombre);
+        if (FAMILIAS_COMPUESTAS.some(f => lower.startsWith(f.prefix))) return;
+
+        const partes = nombre.split(/\s+/);
+        if (partes.length < 2) return;
+        const p1 = normalizarTexto(partes[0]);
+        if (/^\d+$/.test(p1) || p1.length < 3 || PALABRAS_IGNORAR_MADRE.has(p1)) return;
+
+        conteoPrimeraPalabra.set(p1, (conteoPrimeraPalabra.get(p1) || 0) + 1);
+        if (!labelPrimeraPalabra.has(p1)) labelPrimeraPalabra.set(p1, capitalizarTitulo(partes[0]));
+      });
+
+      const autoMap = new Map();
+      conteoPrimeraPalabra.forEach((count, p1) => {
+        if (count >= 2) autoMap.set(p1, labelPrimeraPalabra.get(p1));
+      });
+      return autoMap;
+    }
+
+    let _autoFamiliasCache = new Map();
+
+    function detectarFamiliaProducto(nombre) {
+      const clean = String(nombre || '').trim().replace(/\s+/g, ' ');
+      const lower = normalizarTexto(clean);
+      for (const fam of FAMILIAS_COMPUESTAS) {
+        if (lower.startsWith(fam.prefix)) {
+          const variante = clean.slice(fam.prefix.length).trim();
+          return { madre: fam.madre, variante: variante || clean };
+        }
+      }
+      const partes = clean.split(/\s+/);
+      if (partes.length >= 2) {
+        const p1 = normalizarTexto(partes[0]);
+        if (_autoFamiliasCache.has(p1)) {
+          const variante = clean.slice(partes[0].length).trim();
+          return { madre: _autoFamiliasCache.get(p1), variante: variante || clean };
+        }
+      }
+      return null;
+    }
+
+    function detectarFamiliaCombo(nombreCombo) {
+      const str = String(nombreCombo || '').trim();
+      const partes = str.split('+').map(s => s.trim());
+      if (partes.length < 2) return null;
+      const base = partes[0];
+      const resto = partes.slice(1).join(' + ');
+      const fam = detectarFamiliaProducto(base);
+      if (!fam) return null;
+      return {
+        madre: `${fam.madre} + ${resto}`,
+        variante: fam.variante
+      };
+    }
+
+    function calcularStockCombo(combo) {
+      let comps = [];
+      try {
+        comps = typeof combo.Componentes_JSON === 'string'
+          ? JSON.parse(combo.Componentes_JSON)
+          : (combo.Componentes_JSON || []);
+      } catch (e) { comps = []; }
+      if (!comps.length) return 0;
+      let minDisp = Infinity;
+      comps.forEach(comp => {
+        const prod = state.productos.find(p => String(p.ID) === String(comp.id));
+        const stockP = prod ? (Number(prod.Stock_Actual) || 0) : 0;
+        const cantReq = Math.max(1, Number(comp.cant) || 1);
+        minDisp = Math.min(minDisp, Math.floor(stockP / cantReq));
+      });
+      return minDisp === Infinity ? 0 : minDisp;
+    }
+
+    function toggleAgrupadoMadre() {
+      agruparPorMadre = !agruparPorMadre;
+      const btn = document.getElementById('btnAgruparMadre');
+      if (agruparPorMadre) {
+        btn.className = 'bg-cyan-950/70 border border-cyan-700 text-cyan-300 hover:bg-cyan-900/60 px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold shrink-0 transition';
+        btn.textContent = '📦 Madre';
+      } else {
+        btn.className = 'bg-gray-900 border border-gray-700 text-gray-400 hover:text-white px-2.5 sm:px-3 py-2 rounded-lg text-xs font-semibold shrink-0 transition';
+        btn.textContent = '📋 Todo';
+      }
+      renderCatalogo();
+    }
+
+    function formatoRangoPrecio(precios) {
+      const nums = precios.map(p => Number(p) || 0);
+      const minP = Math.min(...nums);
+      const maxP = Math.max(...nums);
+      if (minP === maxP) return `$${minP.toLocaleString('es-AR')}`;
+      return `Desde $${minP.toLocaleString('es-AR')}`;
+    }
+
     function renderCatalogo() {
-      const q = document.getElementById('buscarPOS').value.toLowerCase();
+      const q = normalizarTexto(document.getElementById('buscarPOS').value);
       const tipo = document.getElementById('filtroTipo').value;
       const grid = document.getElementById('catalogoGrid');
       let html = '';
 
+      if (!agruparPorMadre) {
+        if (tipo !== 'productos') {
+          state.combos
+            .filter(c => normalizarTexto(c.Nombre_Combo).includes(q))
+            .forEach(c => {
+              html += `
+                <div onclick="agregarAlCarritoById('${escapeHtml(c.ID_Combo)}', true)"
+                  class="card hover:border-cyan-400 cursor-pointer rounded-xl p-3 flex flex-col justify-between transition">
+                  <div>
+                    <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300">COMBO</span>
+                    <h3 class="font-semibold text-sm mt-1.5 leading-snug">${escapeHtml(c.Nombre_Combo)}</h3>
+                  </div>
+                  <p class="text-cyan-400 font-bold text-base mt-3">$${Number(c.Precio_Venta).toLocaleString('es-AR')}</p>
+                </div>`;
+            });
+        }
+        if (tipo !== 'combos') {
+          state.productos
+            .filter(p => normalizarTexto(p.Nombre).includes(q))
+            .forEach(p => {
+              const stock = Number(p.Stock_Actual) || 0;
+              const min = Number(p.Stock_Minimo) || 0;
+              const sinStock = stock <= 0;
+              html += `
+                <div onclick="agregarAlCarritoById('${escapeHtml(p.ID)}', false)"
+                  class="card ${sinStock ? 'opacity-50 border-rose-900' : 'hover:border-cyan-400'} cursor-pointer rounded-xl p-3 flex flex-col justify-between transition">
+                  <div>
+                    <div class="flex justify-between items-center text-[10px] text-gray-400">
+                      <span>${escapeHtml(p.Categoria)}</span>
+                      <span class="${stock <= min ? 'text-amber-400 font-bold' : ''}">Stock: ${stock}</span>
+                    </div>
+                    <h3 class="font-semibold text-sm mt-1 leading-snug">${escapeHtml(p.Nombre)}</h3>
+                  </div>
+                  <p class="text-cyan-400 font-bold text-base mt-3">$${Number(p.Precio_Venta).toLocaleString('es-AR')}</p>
+                </div>`;
+            });
+        }
+        grid.innerHTML = html || '<p class="text-gray-500 text-sm col-span-full text-center py-8">Sin resultados</p>';
+        return;
+      }
+
+      _autoFamiliasCache = obtenerFamiliasAutomaticas();
+      window._gruposMadreCache = {};
+
       if (tipo !== 'productos') {
+        const gruposCombos = new Map();
+        const combosSueltos = [];
+
         state.combos
-          .filter(c => String(c.Nombre_Combo).toLowerCase().includes(q))
+          .filter(c => normalizarTexto(c.Nombre_Combo).includes(q))
           .forEach(c => {
+            const fam = detectarFamiliaCombo(c.Nombre_Combo);
+            if (fam) {
+              const key = 'CM:' + fam.madre.toLowerCase();
+              if (!gruposCombos.has(key)) {
+                gruposCombos.set(key, { key, titulo: fam.madre, esCombo: true, items: [] });
+              }
+              gruposCombos.get(key).items.push({
+                id: c.ID_Combo,
+                variante: fam.variante,
+                nombreCompleto: c.Nombre_Combo,
+                precio: Number(c.Precio_Venta) || 0,
+                stock: calcularStockCombo(c)
+              });
+            } else {
+              combosSueltos.push(c);
+            }
+          });
+
+        gruposCombos.forEach(g => {
+          if (g.items.length === 1) {
+            const c = g.items[0];
             html += `
-              <div onclick="agregarAlCarritoById('${escapeHtml(c.ID_Combo)}', true)"
+              <div onclick="agregarAlCarritoById('${escapeHtml(c.id)}', true)"
                 class="card hover:border-cyan-400 cursor-pointer rounded-xl p-3 flex flex-col justify-between transition">
                 <div>
                   <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300">COMBO</span>
-                  <h3 class="font-semibold text-sm mt-1.5 leading-snug">${escapeHtml(c.Nombre_Combo)}</h3>
+                  <h3 class="font-semibold text-sm mt-1.5 leading-snug">${escapeHtml(c.nombreCompleto)}</h3>
                 </div>
-                <p class="text-cyan-400 font-bold text-base mt-3">$${Number(c.Precio_Venta).toLocaleString('es-AR')}</p>
+                <p class="text-cyan-400 font-bold text-base mt-3">$${c.precio.toLocaleString('es-AR')}</p>
               </div>`;
-          });
+          } else {
+            window._gruposMadreCache[g.key] = g;
+            const conStock = g.items.filter(x => x.stock > 0).length;
+            const precioTxt = formatoRangoPrecio(g.items.map(x => x.precio));
+            html += `
+              <div onclick="abrirModalVariantes('${escapeHtml(g.key)}')"
+                class="card hover:border-purple-400 cursor-pointer rounded-xl p-3 flex flex-col justify-between transition border-purple-900/60">
+                <div>
+                  <div class="flex justify-between items-center gap-1">
+                    <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300">COMBO MADRE</span>
+                    <span class="text-[10px] text-purple-300 font-semibold">${g.items.length} sabores</span>
+                  </div>
+                  <h3 class="font-semibold text-sm mt-1.5 leading-snug">${escapeHtml(g.titulo)}</h3>
+                  <p class="text-[11px] text-gray-400 mt-1">${conStock > 0 ? `${conStock} con stock` : 'Revisar stock'}</p>
+                </div>
+                <div class="flex items-center justify-between mt-3">
+                  <p class="text-cyan-400 font-bold text-base">${precioTxt}</p>
+                  <span class="text-xs text-purple-300 font-bold">Elegir ▾</span>
+                </div>
+              </div>`;
+          }
+        });
+
+        combosSueltos.forEach(c => {
+          html += `
+            <div onclick="agregarAlCarritoById('${escapeHtml(c.ID_Combo)}', true)"
+              class="card hover:border-cyan-400 cursor-pointer rounded-xl p-3 flex flex-col justify-between transition">
+              <div>
+                <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300">COMBO</span>
+                <h3 class="font-semibold text-sm mt-1.5 leading-snug">${escapeHtml(c.Nombre_Combo)}</h3>
+              </div>
+              <p class="text-cyan-400 font-bold text-base mt-3">$${Number(c.Precio_Venta).toLocaleString('es-AR')}</p>
+            </div>`;
+        });
       }
 
       if (tipo !== 'combos') {
+        const gruposProds = new Map();
+        const prodsSueltos = [];
+
         state.productos
-          .filter(p => String(p.Nombre).toLowerCase().includes(q))
+          .filter(p => normalizarTexto(p.Nombre).includes(q))
           .forEach(p => {
-            const stock = Number(p.Stock_Actual) || 0;
-            const min = Number(p.Stock_Minimo) || 0;
-            const sinStock = stock <= 0;
+            const fam = detectarFamiliaProducto(p.Nombre);
+            if (fam) {
+              const key = 'PM:' + fam.madre.toLowerCase();
+              if (!gruposProds.has(key)) {
+                gruposProds.set(key, { key, titulo: fam.madre, categoria: p.Categoria, esCombo: false, items: [] });
+              }
+              gruposProds.get(key).items.push({
+                id: p.ID,
+                variante: fam.variante,
+                nombreCompleto: p.Nombre,
+                precio: Number(p.Precio_Venta) || 0,
+                stock: Number(p.Stock_Actual) || 0
+              });
+            } else {
+              prodsSueltos.push(p);
+            }
+          });
+
+        gruposProds.forEach(g => {
+          if (g.items.length === 1) {
+            const p = g.items[0];
+            const sinStock = p.stock <= 0;
             html += `
-              <div onclick="agregarAlCarritoById('${escapeHtml(p.ID)}', false)"
+              <div onclick="agregarAlCarritoById('${escapeHtml(p.id)}', false)"
                 class="card ${sinStock ? 'opacity-50 border-rose-900' : 'hover:border-cyan-400'} cursor-pointer rounded-xl p-3 flex flex-col justify-between transition">
                 <div>
                   <div class="flex justify-between items-center text-[10px] text-gray-400">
-                    <span>${escapeHtml(p.Categoria)}</span>
-                    <span class="${stock <= min ? 'text-amber-400 font-bold' : ''}">Stock: ${stock}</span>
+                    <span>${escapeHtml(g.categoria)}</span>
+                    <span class="${p.stock <= 5 ? 'text-amber-400 font-bold' : ''}">Stock: ${p.stock}</span>
                   </div>
-                  <h3 class="font-semibold text-sm mt-1 leading-snug">${escapeHtml(p.Nombre)}</h3>
+                  <h3 class="font-semibold text-sm mt-1 leading-snug">${escapeHtml(p.nombreCompleto)}</h3>
                 </div>
-                <p class="text-emerald-400 font-bold text-base mt-3">$${Number(p.Precio_Venta).toLocaleString('es-AR')}</p>
+                <p class="text-cyan-400 font-bold text-base mt-3">$${p.precio.toLocaleString('es-AR')}</p>
               </div>`;
-          });
+          } else {
+            window._gruposMadreCache[g.key] = g;
+            const totalStock = g.items.reduce((acc, x) => acc + Math.max(0, x.stock), 0);
+            const precioTxt = formatoRangoPrecio(g.items.map(x => x.precio));
+            html += `
+              <div onclick="abrirModalVariantes('${escapeHtml(g.key)}')"
+                class="card hover:border-cyan-400 cursor-pointer rounded-xl p-3 flex flex-col justify-between transition border-cyan-900/50">
+                <div>
+                  <div class="flex justify-between items-center text-[10px] text-gray-400">
+                    <span class="uppercase font-bold text-cyan-300">${escapeHtml(g.categoria)}</span>
+                    <span class="font-semibold text-cyan-400">${g.items.length} sabores</span>
+                  </div>
+                  <h3 class="font-semibold text-sm mt-1 leading-snug">${escapeHtml(g.titulo)}</h3>
+                  <p class="text-[11px] text-gray-400 mt-1">Stock total: ${totalStock}</p>
+                </div>
+                <div class="flex items-center justify-between mt-3">
+                  <p class="text-cyan-400 font-bold text-base">${precioTxt}</p>
+                  <span class="text-xs text-cyan-300 font-bold">Elegir ▾</span>
+                </div>
+              </div>`;
+          }
+        });
+
+        prodsSueltos.forEach(p => {
+          const stock = Number(p.Stock_Actual) || 0;
+          const min = Number(p.Stock_Minimo) || 0;
+          const sinStock = stock <= 0;
+          html += `
+            <div onclick="agregarAlCarritoById('${escapeHtml(p.ID)}', false)"
+              class="card ${sinStock ? 'opacity-50 border-rose-900' : 'hover:border-cyan-400'} cursor-pointer rounded-xl p-3 flex flex-col justify-between transition">
+              <div>
+                <div class="flex justify-between items-center text-[10px] text-gray-400">
+                  <span>${escapeHtml(p.Categoria)}</span>
+                  <span class="${stock <= min ? 'text-amber-400 font-bold' : ''}">Stock: ${stock}</span>
+                </div>
+                <h3 class="font-semibold text-sm mt-1 leading-snug">${escapeHtml(p.Nombre)}</h3>
+              </div>
+              <p class="text-cyan-400 font-bold text-base mt-3">$${Number(p.Precio_Venta).toLocaleString('es-AR')}</p>
+            </div>`;
+        });
       }
 
-      grid.innerHTML = html || '<p class="col-span-full text-xs text-gray-500 text-center py-8">Sin resultados</p>';
+      grid.innerHTML = html || '<p class="text-gray-500 text-sm col-span-full text-center py-8">Sin resultados</p>';
+    }
+
+    function abrirModalVariantes(key) {
+      const grupo = (window._gruposMadreCache || {})[key];
+      if (!grupo) return;
+      grupoActualModal = grupo;
+
+      const badge = document.getElementById('modalVarBadge');
+      badge.textContent = grupo.esCombo ? 'COMBO MADRE' : 'PRODUCTO MADRE';
+      badge.className = grupo.esCombo
+        ? 'text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-purple-950 text-purple-300'
+        : 'text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-cyan-950 text-cyan-300';
+
+      document.getElementById('modalVarTitulo').textContent = grupo.titulo;
+      document.getElementById('modalVarSub').textContent = `Elegí el sabor o variante (${grupo.items.length} opciones)`;
+
+      const inputFiltro = document.getElementById('buscarVarianteInput');
+      inputFiltro.value = '';
+      if (grupo.items.length > 6) {
+        inputFiltro.classList.remove('hidden');
+      } else {
+        inputFiltro.classList.add('hidden');
+      }
+
+      filtrarVariantesModal();
+      const modal = document.getElementById('variantesModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function filtrarVariantesModal() {
+      if (!grupoActualModal) return;
+      const q = normalizarTexto(document.getElementById('buscarVarianteInput').value);
+      const lista = document.getElementById('modalVarLista');
+
+      const filtrados = grupoActualModal.items.filter(it =>
+        normalizarTexto(it.variante).includes(q) || normalizarTexto(it.nombreCompleto).includes(q)
+      );
+
+      if (!filtrados.length) {
+        lista.innerHTML = '<p class="text-xs text-gray-500 text-center py-4">Sin coincidencias</p>';
+        return;
+      }
+
+      lista.innerHTML = filtrados.map(it => {
+        const sinStock = it.stock <= 0;
+        return `
+          <button type="button" onclick="seleccionarVariante('${escapeHtml(it.id)}', ${grupoActualModal.esCombo})"
+            class="w-full text-left bg-gray-900 hover:bg-gray-800 active:scale-[0.99] border ${sinStock ? 'border-rose-900/70 opacity-70' : 'border-gray-700 hover:border-cyan-400'} rounded-xl px-3.5 py-3 flex items-center justify-between gap-3 transition">
+            <div class="min-w-0">
+              <p class="font-semibold text-sm text-white truncate">${escapeHtml(it.variante)}</p>
+              <p class="text-[11px] ${sinStock ? 'text-rose-400 font-semibold' : 'text-gray-400'} mt-0.5">
+                ${sinStock ? 'Sin stock (' + it.stock + ')' : 'Stock disponible: ' + it.stock}
+              </p>
+            </div>
+            <span class="text-cyan-400 font-bold text-sm shrink-0">$${it.precio.toLocaleString('es-AR')}</span>
+          </button>`;
+      }).join('');
+    }
+
+    function seleccionarVariante(id, esCombo) {
+      agregarAlCarritoById(id, esCombo);
+      cerrarModalVariantes();
+    }
+
+    function cerrarModalVariantes() {
+      const modal = document.getElementById('variantesModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      grupoActualModal = null;
     }
 
     function agregarAlCarritoById(id, esCombo) {
