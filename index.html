@@ -525,7 +525,7 @@
     ];
 
     let state = {
-      apiUrl: localStorage.getItem('pos_api_url_v3') || 'https://script.google.com/macros/s/AKfycby2BmmgwzaT97KTwM6hPPN0gkVweAXr9uM08LP5iM8Pd_vzT8LmzY2r8HP5SXzqVgdb3g/exec',
+      apiUrl: localStorage.getItem('pos_api_url_v4') || 'https://script.google.com/macros/s/AKfycby2BmmgwzaT97KTwM6hPPN0gkVweAXr9uM08LP5iM8Pd_vzT8LmzY2r8HP5SXzqVgdb3g/exec',
       usuarioActivo: JSON.parse(sessionStorage.getItem('pos_usuario_activo') || 'null'),
       productos: [],
       combos: [],
@@ -539,6 +539,11 @@
       informeActualModal: null,
       cantidadesCompraCustom: JSON.parse(localStorage.getItem('pos_compras_custom') || '{}')
     };
+
+
+    function limpiarApiUrl(url) {
+      return String(url || '').trim().split('?')[0];
+    }
 
     document.addEventListener('DOMContentLoaded', async () => {
       document.getElementById('apiUrlInput').value = state.apiUrl;
@@ -606,9 +611,9 @@
     }
 
     async function guardarConfigDesdeLogin() {
-      state.apiUrl = document.getElementById('loginApiUrlInput').value.trim();
+      state.apiUrl = limpiarApiUrl(document.getElementById('loginApiUrlInput').value);
       document.getElementById('apiUrlInput').value = state.apiUrl;
-      localStorage.setItem('pos_api_url_v3', state.apiUrl);
+      localStorage.setItem('pos_api_url_v4', state.apiUrl);
       showToast('URL guardada. Sincronizando...');
       await cargarDatos();
       aplicarEstadoSesion();
@@ -676,9 +681,9 @@
     }
 
     async function guardarConfig() {
-      state.apiUrl = document.getElementById('apiUrlInput').value.trim();
+      state.apiUrl = limpiarApiUrl(document.getElementById('apiUrlInput').value);
       document.getElementById('loginApiUrlInput').value = state.apiUrl;
-      localStorage.setItem('pos_api_url_v3', state.apiUrl);
+      localStorage.setItem('pos_api_url_v4', state.apiUrl);
       showToast('URL guardada. Sincronizando...');
       await cargarDatos();
     }
@@ -734,7 +739,8 @@
         badge.textContent = 'Sincronizando...';
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), 10000);
-        const res = await fetch(`${state.apiUrl}?action=getAll`, { signal: controller.signal });
+        const baseUrl = limpiarApiUrl(state.apiUrl);
+        const res = await fetch(`${baseUrl}?action=getAll`, { signal: controller.signal });
         clearTimeout(timer);
         const data = await res.json();
         if (data.status === 'ok') {
@@ -766,7 +772,7 @@
       if (!state.apiUrl) {
         return ejecutarAccionLocal(action, payload);
       }
-      const res = await fetch(state.apiUrl, {
+      const res = await fetch(limpiarApiUrl(state.apiUrl), {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ action, payload })
