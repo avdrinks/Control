@@ -119,6 +119,10 @@
     </div>
 
     <div class="flex items-center gap-1.5 sm:gap-2 text-xs w-full sm:w-auto justify-between sm:justify-end">
+      <select id="sucursalSelect" onchange="cambiarSucursal(this.value)" class="bg-gray-900 border border-cyan-800 text-cyan-300 rounded px-2 py-1 text-xs font-semibold">
+        <option value="Sucursal 1">🏪 Sucursal 1</option>
+        <option value="Sucursal 2">🏪 Sucursal 2</option>
+      </select>
       <span id="usuarioActivoBadge" class="px-2 py-1 rounded bg-gray-900 border border-gray-700 text-cyan-300 font-medium truncate max-w-[150px]"></span>
       <div class="flex items-center gap-1.5">
         <button onclick="cargarDatos()" class="bg-gray-800 hover:bg-gray-700 px-2.5 py-1.5 rounded font-medium active:scale-95">↻ <span class="hidden sm:inline">Sincronizar</span></button>
@@ -195,6 +199,7 @@
                 <option value="Efectivo">Efectivo</option>
                 <option value="Transferencia">Transferencia / MP</option>
                 <option value="Mixto">Pago Mixto</option>
+                <option value="Fiado">Fiado / Pendiente</option>
               </select>
             </div>
           </div>
@@ -208,6 +213,11 @@
               <label class="text-gray-400">Transferencia ($)</label>
               <input type="number" id="mixtoTransf" readonly class="w-full bg-gray-950 border border-gray-800 rounded p-1.5 mt-1 text-cyan-400">
             </div>
+          </div>
+
+          <div id="clienteFiadoBox" class="hidden text-xs bg-amber-950/30 p-2.5 rounded border border-amber-800/60">
+            <label class="text-amber-300 font-semibold block mb-1">Cliente (Cuenta Corriente / Fiado)</label>
+            <input type="text" id="ventaCliente" placeholder="Nombre y apellido del cliente" class="w-full bg-gray-950 border border-gray-700 rounded p-2 text-white">
           </div>
 
           <div id="vueltoBox" class="flex flex-wrap items-center justify-between gap-2 text-xs bg-gray-900 p-2.5 rounded">
@@ -263,9 +273,30 @@
         </div>
       </div>
 
-      <div class="card rounded-xl p-5">
-        <h2 class="font-bold text-lg mb-4">Combos Activos</h2>
-        <div id="listaCombosExistentes" class="flex flex-col gap-2 text-sm"></div>
+      <div class="card rounded-xl p-5 flex flex-col gap-4">
+        <div class="bg-gray-900/80 border border-purple-900/60 rounded-xl p-4 flex flex-col gap-2.5">
+          <h2 class="font-bold text-base text-purple-300">⚡ Actualizador Rápido de Precios</h2>
+          <p class="text-xs text-gray-400">Elegí una familia de combos madre para cambiar el precio de todos sus sabores juntos.</p>
+          <select id="madreComboSelect" onchange="precargarPrecioMadreCombo()" class="w-full bg-gray-950 border border-gray-700 rounded-lg p-2 text-xs text-white"></select>
+          <div class="flex gap-2 items-center">
+            <input type="number" id="madreComboNuevoPrecio" min="0" placeholder="Nuevo precio ($)"
+              class="flex-1 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-sm font-bold text-cyan-400">
+            <button type="button" id="btnActualizarMadreCombo" onclick="actualizarPrecioComboMadre()"
+              class="bg-purple-600 hover:bg-purple-500 px-3.5 py-2 rounded-lg text-xs font-bold text-white shrink-0">
+              Aplicar a todos
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-bold text-lg">Combos Activos</h2>
+            <span id="contadorCombosAdmin" class="text-xs text-gray-400"></span>
+          </div>
+          <input type="text" id="buscarComboAdmin" oninput="renderCombosExistentes()" placeholder="Buscar combo para editar precio..."
+            class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-cyan-400">
+          <div id="listaCombosExistentes" class="flex flex-col gap-2 text-sm max-h-[55vh] overflow-y-auto pr-1"></div>
+        </div>
       </div>
     </section>
 
@@ -283,9 +314,15 @@
               <label class="text-gray-400">Categoría</label>
               <input type="text" id="newProdCat" placeholder="Bebidas / Snacks / Otros" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
             </div>
-            <div>
-              <label class="text-gray-400">Stock Inicial</label>
-              <input type="number" id="newProdStock" value="0" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-gray-400">Stock Suc 1</label>
+                <input type="number" id="newProdStock" value="0" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+              </div>
+              <div>
+                <label class="text-gray-400">Stock Suc 2</label>
+                <input type="number" id="newProdStock2" value="0" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+              </div>
             </div>
             <div>
               <label class="text-gray-400">Costo Unitario ($)</label>
@@ -308,9 +345,18 @@
         <div class="card rounded-xl p-5">
           <h2 class="font-bold text-base mb-3 text-emerald-400">Ingreso de Mercadería / Ajuste</h2>
           <div class="flex flex-col gap-3 text-xs">
-            <div>
-              <label class="text-gray-400">Seleccionar Producto</label>
-              <select id="ajusteSelectProd" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1"></select>
+            <div class="grid grid-cols-3 gap-2">
+              <div class="col-span-2">
+                <label class="text-gray-400">Seleccionar Producto</label>
+                <select id="ajusteSelectProd" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1"></select>
+              </div>
+              <div>
+                <label class="text-gray-400">Sucursal</label>
+                <select id="ajusteSucursal" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+                  <option value="Sucursal 1">Sucursal 1</option>
+                  <option value="Sucursal 2">Sucursal 2</option>
+                </select>
+              </div>
             </div>
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -340,19 +386,96 @@
         </div>
       </div>
 
+      <!-- Compra Conjunta y Traslado entre Sucursales -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card rounded-xl p-5 border-cyan-900/50">
+          <h2 class="font-bold text-base mb-1 text-cyan-400">🛒 Compra Conjunta (2 Sucursales)</h2>
+          <p class="text-xs text-gray-400 mb-3">Cargá lo que compraste hoy y repartí cuánto va a cada sucursal.</p>
+          <div class="flex flex-col gap-2.5 text-xs">
+            <select id="compraProdSelect" class="w-full bg-gray-900 border border-gray-700 rounded p-2"></select>
+            <div class="grid grid-cols-4 gap-2">
+              <div>
+                <label class="text-gray-400">+ Suc 1</label>
+                <input type="number" id="compraCant1" value="0" min="0" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+              </div>
+              <div>
+                <label class="text-gray-400">+ Suc 2</label>
+                <input type="number" id="compraCant2" value="0" min="0" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+              </div>
+              <div>
+                <label class="text-gray-400">Costo ($)</label>
+                <input type="number" id="compraCosto" placeholder="Opc." min="0" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+              </div>
+              <div class="flex items-end">
+                <button type="button" onclick="agregarItemCompraConjunta()" class="w-full bg-cyan-600 hover:bg-cyan-500 py-2 rounded font-bold text-white">+ Sumar</button>
+              </div>
+            </div>
+            <div id="compraConjuntaLista" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto"></div>
+            <div class="border-t border-gray-800 pt-2.5 flex flex-col gap-2">
+              <label class="flex items-center gap-2 text-gray-300 cursor-pointer">
+                <input type="checkbox" id="compraRegistrarGasto" onchange="document.getElementById('compraGastoBox').classList.toggle('hidden', !this.checked)">
+                Registrar también como Gasto de Caja
+              </label>
+              <div id="compraGastoBox" class="hidden grid grid-cols-2 gap-2">
+                <input type="number" id="compraMontoGasto" min="0" placeholder="Monto total ($)" class="bg-gray-900 border border-gray-700 rounded p-2">
+                <select id="compraMetodoGasto" class="bg-gray-900 border border-gray-700 rounded p-2">
+                  <option value="Efectivo">Efectivo</option>
+                  <option value="Transferencia">Transferencia</option>
+                </select>
+              </div>
+              <button type="button" id="btnCompraConjunta" onclick="guardarCompraConjunta()" class="btn-primary py-2 rounded font-bold text-white">Guardar Compra Conjunta</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card rounded-xl p-5 border-purple-900/50">
+          <h2 class="font-bold text-base mb-1 text-purple-300">🚚 Trasladar Stock entre Sucursales</h2>
+          <p class="text-xs text-gray-400 mb-3">Mové mercadería de una sucursal a otra sin afectar ventas ni caja.</p>
+          <div class="flex flex-col gap-2.5 text-xs">
+            <select id="trasladoProdSelect" class="w-full bg-gray-900 border border-gray-700 rounded p-2"></select>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-gray-400">Origen → Destino</label>
+                <select id="trasladoOrigen" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+                  <option value="Sucursal 1">Sucursal 1 → Sucursal 2</option>
+                  <option value="Sucursal 2">Sucursal 2 → Sucursal 1</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-gray-400">Cantidad</label>
+                <input type="number" id="trasladoCantidad" min="1" value="1" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+              </div>
+            </div>
+            <input type="text" id="trasladoNotas" placeholder="Nota opcional (ej: Reposición finde)" class="w-full bg-gray-900 border border-gray-700 rounded p-2">
+            <button type="button" id="btnTrasladarStock" onclick="ejecutarTraslado()" class="bg-purple-600 hover:bg-purple-500 py-2 rounded font-bold text-white">Confirmar Traslado</button>
+            <div class="border-t border-gray-800 pt-2">
+              <span class="text-[11px] text-gray-400 font-semibold block mb-1">Últimos movimientos:</span>
+              <div id="listaMovimientosStock" class="flex flex-col gap-1 max-h-28 overflow-y-auto text-[11px]"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Informe de Reposición -->
       <div class="card rounded-xl p-5 border-amber-900/50">
         <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
           <div>
             <h2 class="font-bold text-base text-amber-400">📋 Informe de Reposición (Qué Comprar)</h2>
-            <p class="text-xs text-gray-400">Calcula automáticamente cuántas unidades comprar de cada producto por debajo del mínimo.</p>
+            <p class="text-xs text-gray-400">Recomendación automática para reponer lo vendido (suelto o en combos) o cubrir mínimos.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
-            <label class="text-gray-400">Objetivo:</label>
-            <select id="reposicionModo" onchange="renderInformeReposicion()" class="bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5">
+            <label class="text-gray-400">Modo:</label>
+            <select id="reposicionModo" onchange="togglePeriodoReposicion(); renderInformeReposicion()" class="bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5">
+              <option value="vendido" selected>Reponer lo vendido</option>
               <option value="2">Llegar a 2x Mínimo</option>
               <option value="3">Llegar a 3x Mínimo</option>
               <option value="1">Solo cubrir el Mínimo</option>
+            </select>
+            <select id="reposicionPeriodo" onchange="renderInformeReposicion()" class="bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5">
+              <option value="7d">Últimos 7 días</option>
+              <option value="cierre">Desde último cierre</option>
+              <option value="hoy">Hoy</option>
+              <option value="30d">Últimos 30 días</option>
             </select>
             <button onclick="copiarListaCompras()" class="bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded font-bold text-white">📋 Copiar para WhatsApp</button>
             <button onclick="imprimirInformeCompras()" class="bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded font-medium text-white">🖨️ Imprimir / PDF</button>
@@ -375,7 +498,9 @@
               <th>Categoría</th>
               <th>Costo</th>
               <th>Precio</th>
-              <th>Stock</th>
+              <th>Suc 1</th>
+              <th>Suc 2</th>
+              <th>Total</th>
               <th>Mínimo</th>
               <th>Estado</th>
             </tr>
@@ -443,6 +568,14 @@
               <span class="text-gray-400 block">Gastos Efectivo</span>
               <strong id="resGastosEf" class="text-base text-rose-400 mt-1 block">-$0</strong>
             </div>
+            <div class="bg-gray-900 p-3 rounded-lg border border-gray-800">
+              <span class="text-gray-400 block">Gastos Transf.</span>
+              <strong id="resGastosTr" class="text-base text-rose-400 mt-1 block">-$0</strong>
+            </div>
+            <div class="bg-gray-900 p-3 rounded-lg border border-gray-800">
+              <span class="text-gray-400 block">Neto Transferencia</span>
+              <strong id="resNetoTr" class="text-base text-cyan-300 mt-1 block">$0</strong>
+            </div>
           </div>
 
           <div class="bg-gray-900/90 border border-gray-700 rounded-xl p-4 mb-4 flex flex-col sm:flex-row justify-between items-center gap-4">
@@ -475,6 +608,15 @@
           </div>
         </div>
 
+        <!-- Cuentas por Cobrar (Fiados Pendientes) -->
+        <div class="card rounded-xl p-5 border-amber-900/50">
+          <div class="flex justify-between items-center mb-3">
+            <h3 class="font-bold text-sm text-amber-400">📒 Cuentas por Cobrar (Fiados Pendientes)</h3>
+            <span id="totalFiadosBadge" class="text-xs font-bold px-2.5 py-1 rounded bg-amber-950 text-amber-300">$0</span>
+          </div>
+          <div id="listaFiadosPendientes" class="flex flex-col gap-2 text-xs max-h-60 overflow-y-auto"></div>
+        </div>
+
         <!-- Historial de Informes Guardados -->
         <div class="card rounded-xl p-5">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
@@ -482,6 +624,7 @@
             <select id="filtroTipoInforme" onchange="renderHistorialInformes()" class="bg-gray-900 border border-gray-700 rounded px-2.5 py-1 text-xs">
               <option value="TODOS">Todos</option>
               <option value="COBRO">Cobros</option>
+              <option value="COBRO_FIADO">Cobros de Fiado</option>
               <option value="ARQUEO">Arqueos</option>
               <option value="CIERRE_CAJA">Cierres de Caja</option>
             </select>
@@ -567,14 +710,21 @@
     ];
 
     let state = {
-      apiUrl: localStorage.getItem('pos_api_url_madre_v1') || 'https://script.google.com/macros/s/AKfycby2BmmgwzaT97KTwM6hPPN0gkVweAXr9uM08LP5iM8Pd_vzT8LmzY2r8HP5SXzqVgdb3g/exec',
+      apiUrl: localStorage.getItem('pos_api_url_madre_v3') || 'https://script.google.com/macros/s/AKfycbw-AChl0toBsP_zthOEf1D-YcLuZp3m52Wo6-wrLOgHOXLSuVIj1vYeT1wZm6nHlobnzQ/exec',
       usuarioActivo: JSON.parse(sessionStorage.getItem('pos_usuario_activo') || 'null'),
       productos: [],
       combos: [],
       ventas: [],
       gastos: [],
       informes: [],
+      movimientos: [],
+      sucursales: [
+        { ID_Sucursal: 'SUC-1', Nombre: 'Sucursal 1' },
+        { ID_Sucursal: 'SUC-2', Nombre: 'Sucursal 2' }
+      ],
       usuariosLista: [],
+      sucursalActiva: localStorage.getItem('pos_sucursal_activa') || 'Sucursal 1',
+      compraDraft: [],
       ultimoCierre: null,
       carrito: [],
       comboDraft: [],
@@ -588,6 +738,8 @@
     }
 
     document.addEventListener('DOMContentLoaded', async () => {
+      const sucEl = document.getElementById('sucursalSelect');
+      if (sucEl) sucEl.value = state.sucursalActiva;
       document.getElementById('apiUrlInput').value = state.apiUrl;
       document.getElementById('loginApiUrlInput').value = state.apiUrl;
       await cargarDatos();
@@ -655,7 +807,7 @@
     async function guardarConfigDesdeLogin() {
       state.apiUrl = limpiarApiUrl(document.getElementById('loginApiUrlInput').value);
       document.getElementById('apiUrlInput').value = state.apiUrl;
-      localStorage.setItem('pos_api_url_madre_v1', state.apiUrl);
+      localStorage.setItem('pos_api_url_madre_v3', state.apiUrl);
       showToast('URL guardada. Sincronizando...');
       await cargarDatos();
       aplicarEstadoSesion();
@@ -730,7 +882,7 @@
     async function guardarConfig() {
       state.apiUrl = limpiarApiUrl(document.getElementById('apiUrlInput').value);
       document.getElementById('loginApiUrlInput').value = state.apiUrl;
-      localStorage.setItem('pos_api_url_madre_v1', state.apiUrl);
+      localStorage.setItem('pos_api_url_madre_v3', state.apiUrl);
       showToast('URL guardada. Sincronizando...');
       await cargarDatos();
     }
@@ -796,6 +948,10 @@
           state.ventas = data.ventas || [];
           state.gastos = data.gastos || [];
           state.informes = data.informes || [];
+          state.movimientos = data.movimientos || [];
+          if (Array.isArray(data.sucursales) && data.sucursales.length > 0) {
+            state.sucursales = data.sucursales;
+          }
           state.usuariosLista = data.usuariosLista || [];
           state.ultimoCierre = data.ultimoCierre || null;
           badge.textContent = 'Conectado a Sheets';
@@ -908,6 +1064,18 @@
           if (payload.nuevoCosto !== '' && payload.nuevoCosto !== null) p.Costo = Number(payload.nuevoCosto);
           if (payload.nuevoPrecio !== '' && payload.nuevoPrecio !== null) p.Precio_Venta = Number(payload.nuevoPrecio);
         }
+      } else if (action === 'actualizarPreciosCombos') {
+        const map = {};
+        if (Array.isArray(payload.updates)) {
+          payload.updates.forEach(u => { map[String(u.id)] = Number(u.precio) || 0; });
+        } else if (Array.isArray(payload.ids)) {
+          payload.ids.forEach(id => { map[String(id)] = Number(payload.precio) || 0; });
+        }
+        state.combos.forEach(c => {
+          if (Object.prototype.hasOwnProperty.call(map, String(c.ID_Combo))) {
+            c.Precio_Venta = map[String(c.ID_Combo)];
+          }
+        });
       } else if (action === 'crearCombo') {
         state.combos.push({
           ID_Combo: 'C-' + Date.now().toString(36).toUpperCase(),
@@ -962,7 +1130,49 @@
       return { status: 'ok' };
     }
 
+    function getStockSucursal(prod, sucursal = state.sucursalActiva) {
+      if (!prod) return 0;
+      return sucursal === 'Sucursal 2' ? (Number(prod.Stock_Suc2) || 0) : (Number(prod.Stock_Actual) || 0);
+    }
+
+    function cambiarSucursal(suc) {
+      state.sucursalActiva = suc === 'Sucursal 2' ? 'Sucursal 2' : 'Sucursal 1';
+      localStorage.setItem('pos_sucursal_activa', state.sucursalActiva);
+      renderAll();
+      showToast(`Trabajando en ${state.sucursalActiva}`);
+    }
+
+    function renderSucursalesSelects() {
+      const s1 = (state.sucursales[0] && state.sucursales[0].Nombre) ? state.sucursales[0].Nombre : 'Sucursal 1';
+      const s2 = (state.sucursales[1] && state.sucursales[1].Nombre) ? state.sucursales[1].Nombre : 'Sucursal 2';
+
+      const sucSel = document.getElementById('sucursalSelect');
+      if (sucSel) {
+        sucSel.innerHTML = `
+          <option value="Sucursal 1">🏪 ${escapeHtml(s1)}</option>
+          <option value="Sucursal 2">🏪 ${escapeHtml(s2)}</option>`;
+        sucSel.value = state.sucursalActiva;
+      }
+      const ajSuc = document.getElementById('ajusteSucursal');
+      if (ajSuc) {
+        const prev = ajSuc.value || 'Sucursal 1';
+        ajSuc.innerHTML = `
+          <option value="Sucursal 1">${escapeHtml(s1)}</option>
+          <option value="Sucursal 2">${escapeHtml(s2)}</option>`;
+        ajSuc.value = prev;
+      }
+      const trOrig = document.getElementById('trasladoOrigen');
+      if (trOrig) {
+        const prev = trOrig.value || 'Sucursal 1';
+        trOrig.innerHTML = `
+          <option value="Sucursal 1">${escapeHtml(s1)} → ${escapeHtml(s2)}</option>
+          <option value="Sucursal 2">${escapeHtml(s2)} → ${escapeHtml(s1)}</option>`;
+        trOrig.value = prev;
+      }
+    }
+
     function renderAll() {
+      renderSucursalesSelects();
       document.getElementById('usuariosSugeridos').innerHTML = state.usuariosLista
         .map(u => `<option value="${escapeHtml(u.nombre)}">`).join('');
       renderCatalogo();
@@ -973,6 +1183,9 @@
       recalcularCaja();
       renderHistorialInformes();
       renderListaUsuarios();
+      renderFiadosPendientes();
+      renderMovimientosStock();
+      renderDraftCompraConjunta();
     }
 
     // ==================== LÓGICA POS (PRODUCTOS Y COMBOS MADRE) ====================
@@ -1076,7 +1289,7 @@
       let minDisp = Infinity;
       comps.forEach(comp => {
         const prod = state.productos.find(p => String(p.ID) === String(comp.id));
-        const stockP = prod ? (Number(prod.Stock_Actual) || 0) : 0;
+        const stockP = getStockSucursal(prod);
         const cantReq = Math.max(1, Number(comp.cant) || 1);
         minDisp = Math.min(minDisp, Math.floor(stockP / cantReq));
       });
@@ -1130,7 +1343,7 @@
           state.productos
             .filter(p => normalizarTexto(p.Nombre).includes(q))
             .forEach(p => {
-              const stock = Number(p.Stock_Actual) || 0;
+              const stock = getStockSucursal(p);
               const min = Number(p.Stock_Minimo) || 0;
               const sinStock = stock <= 0;
               html += `
@@ -1245,7 +1458,7 @@
                 variante: fam.variante,
                 nombreCompleto: p.Nombre,
                 precio: Number(p.Precio_Venta) || 0,
-                stock: Number(p.Stock_Actual) || 0
+                stock: getStockSucursal(p)
               });
             } else {
               prodsSueltos.push(p);
@@ -1292,7 +1505,7 @@
         });
 
         prodsSueltos.forEach(p => {
-          const stock = Number(p.Stock_Actual) || 0;
+          const stock = getStockSucursal(p);
           const min = Number(p.Stock_Minimo) || 0;
           const sinStock = stock <= 0;
           html += `
@@ -1472,6 +1685,10 @@
       const box = document.getElementById('pagoMixtoBox');
       box.classList.toggle('hidden', m !== 'Mixto');
       box.classList.toggle('grid', m === 'Mixto');
+      const fiadoBox = document.getElementById('clienteFiadoBox');
+      if (fiadoBox) fiadoBox.classList.toggle('hidden', m !== 'Fiado');
+      const vueltoBox = document.getElementById('vueltoBox');
+      if (vueltoBox) vueltoBox.classList.toggle('hidden', m !== 'Efectivo');
       calcularMixto();
     }
 
@@ -1499,17 +1716,27 @@
         const metodo = document.getElementById('ventaMetodo').value;
         let efectivo = 0, transferencia = 0;
 
+        const cliente = document.getElementById('ventaCliente') ? document.getElementById('ventaCliente').value.trim() : '';
+        if (metodo === 'Fiado' && !cliente) {
+          btn.disabled = false;
+          btn.textContent = 'CONFIRMAR VENTA Y GENERAR PDF';
+          return showToast('Ingresá el nombre del cliente para fiado', true);
+        }
+
         if (metodo === 'Efectivo') efectivo = total;
         else if (metodo === 'Transferencia') transferencia = total;
-        else {
+        else if (metodo === 'Mixto') {
           efectivo = Number(document.getElementById('mixtoEfectivo').value) || 0;
           transferencia = Number(document.getElementById('mixtoTransf').value) || 0;
         }
 
         const payload = {
           cajero: state.usuarioActivo ? state.usuarioActivo.nombre : 'General',
+          sucursal: state.sucursalActiva,
           modalidad: document.getElementById('ventaModalidad').value,
           metodoPago: metodo,
+          estadoPago: metodo === 'Fiado' ? 'PENDIENTE' : 'PAGADO',
+          cliente,
           efectivo,
           transferencia,
           total,
@@ -1522,6 +1749,7 @@
           vaciarCarrito();
           document.getElementById('pagaCon').value = '';
           document.getElementById('mixtoEfectivo').value = '';
+          if (document.getElementById('ventaCliente')) document.getElementById('ventaCliente').value = '';
           await cargarDatos();
           if (res.informe) abrirModalInforme(res.informe);
         } else {
@@ -1539,8 +1767,11 @@
     function renderSelectsProductos() {
       document.getElementById('comboSelectProd').innerHTML = state.productos
         .map(p => `<option value="${escapeHtml(p.ID)}">${escapeHtml(p.Nombre)} (Costo: $${Number(p.Costo).toLocaleString('es-AR')})</option>`).join('');
-      document.getElementById('ajusteSelectProd').innerHTML = state.productos
-        .map(p => `<option value="${escapeHtml(p.ID)}">${escapeHtml(p.Nombre)} (Stock: ${p.Stock_Actual})</option>`).join('');
+      const optsStock = state.productos
+        .map(p => `<option value="${escapeHtml(p.ID)}">${escapeHtml(p.Nombre)} (S1: ${Number(p.Stock_Actual)||0} | S2: ${Number(p.Stock_Suc2)||0})</option>`).join('');
+      document.getElementById('ajusteSelectProd').innerHTML = optsStock;
+      document.getElementById('compraProdSelect').innerHTML = optsStock;
+      document.getElementById('trasladoProdSelect').innerHTML = optsStock;
     }
 
     function agregarItemCombo() {
@@ -1603,9 +1834,113 @@
       }
     }
 
+    function obtenerGruposCombosAdmin() {
+      _autoFamiliasCache = obtenerFamiliasAutomaticas();
+      const grupos = new Map();
+      state.combos.forEach(c => {
+        const fam = detectarFamiliaCombo(c.Nombre_Combo);
+        if (!fam) return;
+        const key = fam.madre;
+        if (!grupos.has(key)) grupos.set(key, []);
+        grupos.get(key).push(c);
+      });
+      return grupos;
+    }
+
+    function renderSelectorMadreCombos() {
+      const sel = document.getElementById('madreComboSelect');
+      if (!sel) return;
+      const grupos = obtenerGruposCombosAdmin();
+      const entries = Array.from(grupos.entries()).filter(([, list]) => list.length >= 2);
+      if (!entries.length) {
+        sel.innerHTML = '<option value="">Sin familias de combos agrupadas</option>';
+        return;
+      }
+      const prev = sel.value;
+      sel.innerHTML = entries.map(([nombreMadre, list]) => {
+        const precios = list.map(c => Number(c.Precio_Venta) || 0);
+        const minP = Math.min(...precios);
+        const maxP = Math.max(...precios);
+        const pTxt = minP === maxP ? `$${minP.toLocaleString('es-AR')}` : `$${minP.toLocaleString('es-AR')} - $${maxP.toLocaleString('es-AR')}`;
+        return `<option value="${escapeHtml(nombreMadre)}">${escapeHtml(nombreMadre)} (${list.length} sabores · ${pTxt})</option>`;
+      }).join('');
+      if (prev && entries.some(([n]) => n === prev)) sel.value = prev;
+      precargarPrecioMadreCombo();
+    }
+
+    function precargarPrecioMadreCombo() {
+      const sel = document.getElementById('madreComboSelect');
+      const input = document.getElementById('madreComboNuevoPrecio');
+      if (!sel || !input || !sel.value) return;
+      const grupos = obtenerGruposCombosAdmin();
+      const list = grupos.get(sel.value) || [];
+      if (list.length) {
+        input.value = Number(list[0].Precio_Venta) || 0;
+      }
+    }
+
+    async function actualizarPrecioComboMadre() {
+      const madre = document.getElementById('madreComboSelect').value;
+      const nuevoPrecio = document.getElementById('madreComboNuevoPrecio').value;
+      if (!madre || nuevoPrecio === '' || Number(nuevoPrecio) < 0) {
+        return showToast('Ingresá un precio válido', true);
+      }
+      const grupos = obtenerGruposCombosAdmin();
+      const list = grupos.get(madre) || [];
+      if (!list.length) return;
+
+      const btn = document.getElementById('btnActualizarMadreCombo');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      try {
+        const ids = list.map(c => c.ID_Combo);
+        const res = await postAction('actualizarPreciosCombos', { ids, precio: Number(nuevoPrecio) });
+        if (res.status === 'ok') {
+          showToast(`Actualizados ${ids.length} combos de ${madre}`);
+          await cargarDatos();
+        } else {
+          showToast('Error: ' + (res.message || 'No se pudo actualizar'), true);
+        }
+      } catch (e) {
+        showToast('Error de red al actualizar combos', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Aplicar a todos';
+      }
+    }
+
+    async function actualizarPrecioComboIndividual(idCombo) {
+      const inp = document.getElementById('precioCombo_' + idCombo);
+      if (!inp) return;
+      const nuevoPrecio = inp.value;
+      if (nuevoPrecio === '' || Number(nuevoPrecio) < 0) {
+        return showToast('Ingresá un precio válido', true);
+      }
+      try {
+        const res = await postAction('actualizarPreciosCombos', {
+          updates: [{ id: idCombo, precio: Number(nuevoPrecio) }]
+        });
+        if (res.status === 'ok') {
+          showToast('Precio de combo actualizado');
+          await cargarDatos();
+        } else {
+          showToast('Error: ' + (res.message || 'No se pudo actualizar'), true);
+        }
+      } catch (e) {
+        showToast('Error de red al actualizar combo', true);
+      }
+    }
+
     function renderCombosExistentes() {
+      renderSelectorMadreCombos();
       const cont = document.getElementById('listaCombosExistentes');
-      cont.innerHTML = state.combos.map(c => {
+      const countBadge = document.getElementById('contadorCombosAdmin');
+      const q = normalizarTexto((document.getElementById('buscarComboAdmin') || {}).value || '');
+
+      const filtrados = state.combos.filter(c => !q || normalizarTexto(c.Nombre_Combo).includes(q));
+      if (countBadge) countBadge.textContent = `${filtrados.length} de ${state.combos.length}`;
+
+      cont.innerHTML = filtrados.map(c => {
         let comps = [];
         try {
           comps = typeof c.Componentes_JSON === 'string' ? JSON.parse(c.Componentes_JSON) : (c.Componentes_JSON || []);
@@ -1615,14 +1950,22 @@
           return `${item.cant}x ${escapeHtml(p ? p.Nombre : item.id)}`;
         }).join(' + ');
         return `
-          <div class="bg-gray-900 p-3 rounded-lg border border-gray-800 flex justify-between items-center">
-            <div>
-              <p class="font-bold text-white">${escapeHtml(c.Nombre_Combo)}</p>
-              <p class="text-xs text-gray-400">${desc}</p>
+          <div class="bg-gray-900 p-3 rounded-lg border border-gray-800 flex flex-wrap sm:flex-nowrap justify-between items-center gap-2">
+            <div class="min-w-0 flex-1">
+              <p class="font-bold text-white text-xs sm:text-sm truncate">${escapeHtml(c.Nombre_Combo)}</p>
+              <p class="text-[11px] text-gray-400 truncate">${desc}</p>
             </div>
-            <span class="font-bold text-cyan-400">$${Number(c.Precio_Venta).toLocaleString('es-AR')}</span>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <span class="text-xs text-gray-400">$</span>
+              <input type="number" id="precioCombo_${escapeHtml(c.ID_Combo)}" value="${Number(c.Precio_Venta) || 0}" min="0"
+                class="w-24 bg-gray-950 border border-gray-700 rounded px-2 py-1 text-right text-xs font-bold text-cyan-400">
+              <button type="button" onclick="actualizarPrecioComboIndividual('${escapeHtml(c.ID_Combo)}')"
+                class="bg-cyan-700 hover:bg-cyan-600 px-2.5 py-1 rounded text-xs font-bold text-white" title="Guardar precio">
+                💾
+              </button>
+            </div>
           </div>`;
-      }).join('');
+      }).join('') || '<p class="text-xs text-gray-500 text-center py-4">Sin combos coincidentes</p>';
     }
 
     // ==================== STOCK, PRODUCTOS Y REPOSICIÓN ====================
@@ -1631,6 +1974,7 @@
         nombre: document.getElementById('newProdNombre').value.trim(),
         categoria: document.getElementById('newProdCat').value.trim(),
         stock: Number(document.getElementById('newProdStock').value),
+        stockSuc2: Number(document.getElementById('newProdStock2').value),
         costo: Number(document.getElementById('newProdCosto').value),
         precio: Number(document.getElementById('newProdPrecio').value),
         stockMinimo: Number(document.getElementById('newProdMin').value)
@@ -1664,6 +2008,7 @@
       try {
         const payload = {
           id: document.getElementById('ajusteSelectProd').value,
+          sucursal: document.getElementById('ajusteSucursal').value,
           modo: document.getElementById('ajusteModo').value,
           cantidad: Number(cantVal),
           nuevoCosto: document.getElementById('ajusteCosto').value,
@@ -1686,12 +2031,106 @@
       }
     }
 
+    function togglePeriodoReposicion() {
+      const modo = document.getElementById('reposicionModo').value;
+      const per = document.getElementById('reposicionPeriodo');
+      if (per) per.classList.toggle('hidden', modo !== 'vendido');
+    }
+
+    function calcularUnidadesVendidasPorProducto(periodo) {
+      const vendidos = {};
+      const ahora = new Date();
+      const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate());
+      const fechaUltimoCierre = state.ultimoCierre ? parseFechaAR(state.ultimoCierre.Fecha_Hora) : null;
+
+      let desdeMs = 0;
+      if (periodo === 'hoy') {
+        desdeMs = inicioHoy.getTime();
+      } else if (periodo === '7d') {
+        desdeMs = ahora.getTime() - 7 * 24 * 60 * 60 * 1000;
+      } else if (periodo === '30d') {
+        desdeMs = ahora.getTime() - 30 * 24 * 60 * 60 * 1000;
+      } else if (periodo === 'cierre' && fechaUltimoCierre) {
+        desdeMs = fechaUltimoCierre.getTime();
+      }
+
+      const prodByName = new Map();
+      state.productos.forEach(p => prodByName.set(normalizarTexto(p.Nombre), p.ID));
+
+      const comboByName = new Map();
+      state.combos.forEach(c => comboByName.set(normalizarTexto(c.Nombre_Combo), c));
+
+      state.ventas.forEach(v => {
+        const f = parseFechaAR(v.Fecha_Hora);
+        if (desdeMs > 0 && (!f || f.getTime() < desdeMs)) return;
+
+        const partes = String(v.Detalle || '').split('|');
+        partes.forEach(raw => {
+          const m = raw.trim().match(/^(\d+(?:\.\d+)?)x\s+(.+)$/i);
+          if (!m) return;
+          const cant = Number(m[1]) || 0;
+          const nombreNorm = normalizarTexto(m[2]);
+          if (cant <= 0) return;
+
+          if (prodByName.has(nombreNorm)) {
+            const pid = prodByName.get(nombreNorm);
+            vendidos[pid] = (vendidos[pid] || 0) + cant;
+          } else if (comboByName.has(nombreNorm)) {
+            const c = comboByName.get(nombreNorm);
+            let comps = [];
+            try {
+              comps = typeof c.Componentes_JSON === 'string'
+                ? JSON.parse(c.Componentes_JSON)
+                : (c.Componentes_JSON || []);
+            } catch (e) { comps = []; }
+            comps.forEach(comp => {
+              const cid = String(comp.id);
+              const cCant = Number(comp.cant) || 0;
+              if (cCant > 0) vendidos[cid] = (vendidos[cid] || 0) + (cant * cCant);
+            });
+          }
+        });
+      });
+
+      return vendidos;
+    }
+
     function calcularItemsReposicion() {
-      const mult = Number(document.getElementById('reposicionModo').value) || 2;
+      const modo = document.getElementById('reposicionModo').value;
+
+      if (modo === 'vendido') {
+        const periodo = (document.getElementById('reposicionPeriodo') || {}).value || '7d';
+        const vendidosMap = calcularUnidadesVendidasPorProducto(periodo);
+
+        return state.productos
+          .filter(p => (vendidosMap[p.ID] || 0) > 0)
+          .map(p => {
+            const stock = (Number(p.Stock_Actual) || 0) + (Number(p.Stock_Suc2) || 0);
+            const min = Number(p.Stock_Minimo) || 0;
+            const costo = Number(p.Costo) || 0;
+            const vendido = vendidosMap[p.ID] || 0;
+            const customVal = state.cantidadesCompraCustom[p.ID];
+            const aComprar = customVal !== undefined ? Math.max(0, Number(customVal)) : vendido;
+            return {
+              id: p.ID,
+              nombre: p.Nombre,
+              categoria: p.Categoria,
+              stock,
+              min,
+              vendido,
+              costo,
+              aComprar,
+              subtotalCosto: aComprar * costo
+            };
+          })
+          .sort((a, b) => b.vendido - a.vendido);
+      }
+
+      const mult = Number(modo) || 2;
       return state.productos
-        .filter(p => (Number(p.Stock_Actual) || 0) <= (Number(p.Stock_Minimo) || 0))
+        .filter(p => ((Number(p.Stock_Actual) || 0) + (Number(p.Stock_Suc2) || 0)) <= (Number(p.Stock_Minimo) || 0))
         .map(p => {
-          const stock = Number(p.Stock_Actual) || 0;
+          const stock = (Number(p.Stock_Actual) || 0) + (Number(p.Stock_Suc2) || 0);
           const min = Number(p.Stock_Minimo) || 0;
           const costo = Number(p.Costo) || 0;
           const objetivo = min > 0 ? min * mult : 5;
@@ -1704,6 +2143,7 @@
             categoria: p.Categoria,
             stock,
             min,
+            vendido: null,
             costo,
             aComprar,
             subtotalCosto: aComprar * costo
@@ -1723,7 +2163,7 @@
       const items = calcularItemsReposicion();
 
       if (items.length === 0) {
-        cont.innerHTML = '<div class="bg-emerald-950/40 border border-emerald-800/50 text-emerald-300 text-xs rounded-lg p-4 text-center">✅ Todo el stock está por encima del mínimo. No hay compras pendientes.</div>';
+        cont.innerHTML = '<div class="bg-emerald-950/40 border border-emerald-800/50 text-emerald-300 text-xs rounded-lg p-4 text-center">✅ No hay productos vendidos en este período ni compras pendientes.</div>';
         return;
       }
 
@@ -1734,6 +2174,7 @@
           <thead class="border-b border-gray-800 text-gray-400">
             <tr>
               <th class="py-2">Acción Sugerida</th>
+              <th>Vendido</th>
               <th>Stock / Mín</th>
               <th>Cantidad a Comprar</th>
               <th class="text-right">Costo Est.</th>
@@ -1746,6 +2187,7 @@
                   <span class="text-amber-300 font-bold">Comprar ${i.aComprar}</span> ${escapeHtml(i.nombre)}
                   ${i.stock <= 0 ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-rose-950 text-rose-400 font-bold">SIN STOCK</span>' : ''}
                 </td>
+                <td class="text-cyan-400 font-semibold">${i.vendido !== null ? i.vendido : '-'}</td>
                 <td class="text-gray-400">${i.stock} / ${i.min}</td>
                 <td>
                   <input type="number" min="0" value="${i.aComprar}"
@@ -1802,9 +2244,11 @@
       const soloBajo = document.getElementById('soloBajoStock').checked;
       const body = document.getElementById('tablaStockBody');
       body.innerHTML = state.productos
-        .filter(p => !soloBajo || Number(p.Stock_Actual) <= Number(p.Stock_Minimo))
+        .filter(p => !soloBajo || ((Number(p.Stock_Actual) || 0) + (Number(p.Stock_Suc2) || 0)) <= (Number(p.Stock_Minimo) || 0))
         .map(p => {
-          const stock = Number(p.Stock_Actual) || 0;
+          const s1 = Number(p.Stock_Actual) || 0;
+          const s2 = Number(p.Stock_Suc2) || 0;
+          const stock = s1 + s2;
           const min = Number(p.Stock_Minimo) || 0;
           let badgeClass = 'bg-emerald-950 text-emerald-400';
           let badgeText = 'OK';
@@ -1821,11 +2265,121 @@
               <td class="text-gray-400">${escapeHtml(p.Categoria)}</td>
               <td>$${Number(p.Costo).toLocaleString('es-AR')}</td>
               <td class="text-emerald-400">$${Number(p.Precio_Venta).toLocaleString('es-AR')}</td>
+              <td class="font-bold text-cyan-300">${s1}</td>
+              <td class="font-bold text-purple-300">${s2}</td>
               <td class="font-bold">${stock}</td>
               <td class="text-gray-400">${min}</td>
               <td><span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeClass}">${badgeText}</span></td>
             </tr>`;
         }).join('');
+    }
+
+    // ==================== COMPRA CONJUNTA Y TRASLADOS ====================
+    function agregarItemCompraConjunta() {
+      const id = document.getElementById('compraProdSelect').value;
+      const cantSuc1 = Number(document.getElementById('compraCant1').value) || 0;
+      const cantSuc2 = Number(document.getElementById('compraCant2').value) || 0;
+      const costoRaw = document.getElementById('compraCosto').value;
+      if (cantSuc1 <= 0 && cantSuc2 <= 0) return showToast('Ingresá al menos una cantidad', true);
+
+      const prod = state.productos.find(p => String(p.ID) === String(id));
+      if (!prod) return;
+
+      const exist = state.compraDraft.find(x => String(x.id) === String(id));
+      if (exist) {
+        exist.cantSuc1 += cantSuc1;
+        exist.cantSuc2 += cantSuc2;
+        if (costoRaw !== '') exist.costo = Number(costoRaw);
+      } else {
+        state.compraDraft.push({ id, nombre: prod.Nombre, cantSuc1, cantSuc2, costo: costoRaw !== '' ? Number(costoRaw) : '' });
+      }
+      document.getElementById('compraCant1').value = 0;
+      document.getElementById('compraCant2').value = 0;
+      document.getElementById('compraCosto').value = '';
+      renderDraftCompraConjunta();
+    }
+
+    function renderDraftCompraConjunta() {
+      const cont = document.getElementById('compraConjuntaLista');
+      if (!cont) return;
+      cont.innerHTML = state.compraDraft.map((item, idx) => `
+        <div class="flex justify-between items-center bg-gray-900 px-2.5 py-1.5 rounded border border-gray-800">
+          <span class="truncate mr-2">${escapeHtml(item.nombre)} · <strong class="text-cyan-300">S1:+${item.cantSuc1}</strong> / <strong class="text-purple-300">S2:+${item.cantSuc2}</strong></span>
+          <button type="button" onclick="state.compraDraft.splice(${idx},1); renderDraftCompraConjunta()" class="text-rose-400 font-bold">✕</button>
+        </div>`).join('') || '<p class="text-gray-500 text-[11px]">Agregá productos de la compra de hoy</p>';
+    }
+
+    async function guardarCompraConjunta() {
+      if (state.compraDraft.length === 0) return showToast('La lista de compra está vacía', true);
+      const btn = document.getElementById('btnCompraConjunta');
+      btn.disabled = true;
+      try {
+        const registrarGasto = document.getElementById('compraRegistrarGasto').checked;
+        const montoGasto = Number(document.getElementById('compraMontoGasto').value) || 0;
+        const metodoGasto = document.getElementById('compraMetodoGasto').value;
+        const res = await postAction('compraConjunta', {
+          usuario: state.usuarioActivo ? state.usuarioActivo.nombre : 'General',
+          items: state.compraDraft,
+          registrarGasto,
+          montoGasto,
+          metodoGasto
+        });
+        if (res.status === 'ok') {
+          showToast(`Compra registrada (${res.procesados} productos)`);
+          state.compraDraft = [];
+          document.getElementById('compraMontoGasto').value = '';
+          document.getElementById('compraRegistrarGasto').checked = false;
+          document.getElementById('compraGastoBox').classList.add('hidden');
+          await cargarDatos();
+        } else {
+          showToast('Error: ' + (res.message || 'No se pudo guardar'), true);
+        }
+      } catch (e) {
+        showToast('Error de red al guardar compra', true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function ejecutarTraslado() {
+      const idProducto = document.getElementById('trasladoProdSelect').value;
+      const origen = document.getElementById('trasladoOrigen').value;
+      const cantidad = Number(document.getElementById('trasladoCantidad').value) || 0;
+      const notas = document.getElementById('trasladoNotas').value.trim();
+      if (!idProducto || cantidad <= 0) return showToast('Ingresá producto y cantidad válida', true);
+
+      const btn = document.getElementById('btnTrasladarStock');
+      btn.disabled = true;
+      try {
+        const res = await postAction('trasladarStock', {
+          idProducto,
+          origen,
+          cantidad,
+          notas,
+          usuario: state.usuarioActivo ? state.usuarioActivo.nombre : 'General'
+        });
+        if (res.status === 'ok') {
+          showToast(`Trasladado: ${cantidad}x ${res.nombreProd}`);
+          document.getElementById('trasladoNotas').value = '';
+          await cargarDatos();
+        } else {
+          showToast('Error: ' + (res.message || 'No se pudo trasladar'), true);
+        }
+      } catch (e) {
+        showToast('Error de red al trasladar stock', true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderMovimientosStock() {
+      const cont = document.getElementById('listaMovimientosStock');
+      if (!cont) return;
+      cont.innerHTML = (state.movimientos || []).slice(0, 15).map(m => `
+        <div class="bg-gray-900/90 px-2 py-1 rounded flex justify-between gap-2">
+          <span class="truncate"><strong class="text-purple-300">${escapeHtml(m.Tipo)}</strong> · ${escapeHtml(m.Producto)} (${escapeHtml(m.Cantidad)})</span>
+          <span class="text-gray-400 shrink-0">${escapeHtml(m.Detalle)}</span>
+        </div>`).join('') || '<p class="text-gray-500">Sin movimientos registrados</p>';
     }
 
     // ==================== CAJA, ARQUEO, CIERRE E INFORMES PDF ====================
@@ -1865,15 +2419,17 @@
       const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), 0, 0, 0);
       const corte = cierreDate || inicioHoy;
 
-      const filtrar = lista => lista.filter(item => {
-        const d = parseFechaAR(item.Fecha_Hora);
+      const ventasPeriodo = state.ventas.filter(v => {
+        if (String(v.Estado_Pago || 'PAGADO').toUpperCase() !== 'PAGADO') return false;
+        const d = parseFechaAR(v.Fecha_Cobro || v.Fecha_Hora);
+        return d ? d >= corte : false;
+      });
+      const gastosPeriodo = state.gastos.filter(g => {
+        const d = parseFechaAR(g.Fecha_Hora);
         return d ? d >= corte : false;
       });
 
-      return {
-        ventasPeriodo: filtrar(state.ventas),
-        gastosPeriodo: filtrar(state.gastos)
-      };
+      return { ventasPeriodo, gastosPeriodo };
     }
 
     function recalcularCaja() {
@@ -1888,10 +2444,16 @@
       const vEf = ventasPeriodo.reduce((a, v) => a + (Number(v.Efectivo) || 0), 0);
       const vTr = ventasPeriodo.reduce((a, v) => a + (Number(v.Transferencia) || 0), 0);
       const gEf = gastosPeriodo.filter(g => g.Metodo === 'Efectivo').reduce((a, g) => a + (Number(g.Monto) || 0), 0);
+      const gTr = gastosPeriodo.filter(g => g.Metodo === 'Transferencia').reduce((a, g) => a + (Number(g.Monto) || 0), 0);
+      const netoTr = vTr - gTr;
 
       document.getElementById('resVentasEf').textContent = '$' + vEf.toLocaleString('es-AR');
       document.getElementById('resVentasTr').textContent = '$' + vTr.toLocaleString('es-AR');
       document.getElementById('resGastosEf').textContent = '-$' + gEf.toLocaleString('es-AR');
+      const gTrEl = document.getElementById('resGastosTr');
+      if (gTrEl) gTrEl.textContent = '-$' + gTr.toLocaleString('es-AR');
+      const nTrEl = document.getElementById('resNetoTr');
+      if (nTrEl) nTrEl.textContent = '$' + netoTr.toLocaleString('es-AR');
 
       const inicial = Number(document.getElementById('cajaInicial').value) || 0;
       const esperado = inicial + vEf - gEf;
@@ -1915,6 +2477,7 @@
       const ventasEfectivo = ventasPeriodo.reduce((a, v) => a + (Number(v.Efectivo) || 0), 0);
       const ventasTransf = ventasPeriodo.reduce((a, v) => a + (Number(v.Transferencia) || 0), 0);
       const gastosEfectivo = gastosPeriodo.filter(g => g.Metodo === 'Efectivo').reduce((a, g) => a + (Number(g.Monto) || 0), 0);
+      const gastosTransf = gastosPeriodo.filter(g => g.Metodo === 'Transferencia').reduce((a, g) => a + (Number(g.Monto) || 0), 0);
       const cajaInicial = Number(document.getElementById('cajaInicial').value) || 0;
       const esperadoFisico = cajaInicial + ventasEfectivo - gastosEfectivo;
       const realFisico = Number(document.getElementById('realFisico').value) || 0;
@@ -1925,10 +2488,49 @@
         ventasEfectivo,
         ventasTransf,
         gastosEfectivo,
+        gastosTransf,
         esperadoFisico,
         realFisico,
         notas: document.getElementById('cierreNotas').value
       };
+    }
+
+    function renderFiadosPendientes() {
+      const cont = document.getElementById('listaFiadosPendientes');
+      const badge = document.getElementById('totalFiadosBadge');
+      if (!cont) return;
+      const pendientes = state.ventas.filter(v => String(v.Estado_Pago || '').toUpperCase() === 'PENDIENTE' || (String(v.Metodo_Pago || '').toLowerCase() === 'fiado' && String(v.Estado_Pago || '').toUpperCase() !== 'PAGADO'));
+      const total = pendientes.reduce((a, v) => a + (Number(v.Total) || 0), 0);
+      if (badge) badge.textContent = '$' + total.toLocaleString('es-AR');
+      cont.innerHTML = pendientes.map(v => `
+        <div class="bg-gray-900 p-3 rounded-lg border border-gray-800 flex flex-wrap justify-between items-center gap-2">
+          <div class="min-w-0 flex-1">
+            <p class="font-bold text-amber-300">${escapeHtml(v.Cliente || 'Cliente')} · $${Number(v.Total).toLocaleString('es-AR')}</p>
+            <p class="text-[11px] text-gray-400 truncate">${escapeHtml(v.Fecha_Hora)} · ${escapeHtml(v.Sucursal || 'Sucursal 1')} · ${escapeHtml(v.Detalle)}</p>
+          </div>
+          <div class="flex gap-1.5 shrink-0">
+            <button type="button" onclick="cobrarFiado('${escapeHtml(v.ID_Venta)}', 'Efectivo')" class="bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1.5 rounded font-bold text-white">💵 Ef.</button>
+            <button type="button" onclick="cobrarFiado('${escapeHtml(v.ID_Venta)}', 'Transferencia')" class="bg-cyan-700 hover:bg-cyan-600 px-2.5 py-1.5 rounded font-bold text-white">📱 Tr.</button>
+          </div>
+        </div>`).join('') || '<p class="text-gray-500">No hay ventas fiadas pendientes de cobro.</p>';
+    }
+
+    async function cobrarFiado(idVenta, metodoPago) {
+      try {
+        const res = await postAction('cobrarVentaPendiente', {
+          idVenta,
+          metodoPago,
+          cajero: state.usuarioActivo ? state.usuarioActivo.nombre : 'General'
+        });
+        if (res.status === 'ok') {
+          showToast(`Fiado cobrado en ${metodoPago}`);
+          await cargarDatos();
+        } else {
+          showToast('Error: ' + (res.message || 'No se pudo cobrar'), true);
+        }
+      } catch (e) {
+        showToast('Error de red al cobrar fiado', true);
+      }
     }
 
     async function ejecutarArqueo() {
@@ -2038,6 +2640,8 @@
             <span>Ventas Efectivo:</span><strong class="text-right text-emerald-400">$${Number(datos.ventasEfectivo || 0).toLocaleString('es-AR')}</strong>
             <span>Ventas Transferencia:</span><strong class="text-right text-cyan-400">$${Number(datos.ventasTransf || 0).toLocaleString('es-AR')}</strong>
             <span>Gastos Efectivo:</span><strong class="text-right text-rose-400">-$${Number(datos.gastosEfectivo || 0).toLocaleString('es-AR')}</strong>
+            <span>Gastos Transf.:</span><strong class="text-right text-rose-400">-$${Number(datos.gastosTransf || 0).toLocaleString('es-AR')}</strong>
+            <span>Neto Transferencia:</span><strong class="text-right text-cyan-300">$${Number(datos.netoTransf ?? ((Number(datos.ventasTransf)||0) - (Number(datos.gastosTransf)||0))).toLocaleString('es-AR')}</strong>
             <span>Esperado en Cajón:</span><strong class="text-right">$${Number(datos.esperadoFisico || 0).toLocaleString('es-AR')}</strong>
             <span>Real Contado:</span><strong class="text-right">$${Number(datos.realFisico || 0).toLocaleString('es-AR')}</strong>
             <span>Diferencia:</span><strong class="text-right">$${Number(datos.diferencia || 0).toLocaleString('es-AR')}</strong>
@@ -2107,6 +2711,8 @@
               <tr><td>Ventas en Efectivo</td><td class="num">$${Number(datos.ventasEfectivo || 0).toLocaleString('es-AR')}</td></tr>
               <tr><td>Ventas por Transferencia</td><td class="num">$${Number(datos.ventasTransf || 0).toLocaleString('es-AR')}</td></tr>
               <tr><td>Gastos en Efectivo</td><td class="num">-$${Number(datos.gastosEfectivo || 0).toLocaleString('es-AR')}</td></tr>
+              <tr><td>Gastos en Transferencia</td><td class="num">-$${Number(datos.gastosTransf || 0).toLocaleString('es-AR')}</td></tr>
+              <tr><td>Neto Transferencia</td><td class="num">$${Number(datos.netoTransf ?? ((Number(datos.ventasTransf)||0) - (Number(datos.gastosTransf)||0))).toLocaleString('es-AR')}</td></tr>
               <tr><td><strong>Efectivo Esperado en Cajón</strong></td><td class="num"><strong>$${Number(datos.esperadoFisico || 0).toLocaleString('es-AR')}</strong></td></tr>
               <tr><td><strong>Efectivo Real Contado</strong></td><td class="num"><strong>$${Number(datos.realFisico || 0).toLocaleString('es-AR')}</strong></td></tr>
               <tr><td><strong>Diferencia</strong></td><td class="num"><strong>$${Number(datos.diferencia || 0).toLocaleString('es-AR')}</strong></td></tr>
