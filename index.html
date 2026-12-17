@@ -490,6 +490,10 @@
               <option value="3">Llegar a 3x Mínimo</option>
               <option value="1">Solo cubrir el Mínimo</option>
             </select>
+            <label class="flex items-center gap-1.5 bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5 cursor-pointer select-none text-cyan-300 font-medium" title="Suma stock y mínimo de todos los sabores de la misma marca (ej: New Style Evo surtido)">
+              <input type="checkbox" id="repoAgruparMadre" checked onchange="renderInformeReposicion()" class="accent-cyan-400">
+              <span>Agrupar por marca (surtido)</span>
+            </label>
             <select id="reposicionPeriodo" onchange="togglePeriodoReposicion(); renderInformeReposicion()" class="hidden bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5">
               <option value="7d">Últimos 7 días</option>
               <option value="cierre">Desde último cierre</option>
@@ -895,7 +899,8 @@
       saludSheets: null,
       historicosAnuales: [],
       ultimoReporteFechas: null,
-      cantidadesCompraCustom: JSON.parse(localStorage.getItem('pos_compras_custom') || '{}')
+      cantidadesCompraCustom: JSON.parse(localStorage.getItem('pos_compras_custom') || '{}'),
+      excluidosCompra: JSON.parse(localStorage.getItem('pos_compras_excluidos') || '{}')
     };
 
 
@@ -2419,21 +2424,178 @@
       renderInformeReposicion();
     }
 
+    function estaSeleccionadoCompra(id) {
+      return !state.excluidosCompra || !state.excluidosCompra[String(id)];
+    }
+
+    function toggleItemCompra(id, checked) {
+      if (!state.excluidosCompra) state.excluidosCompra = {};
+      if (checked) delete state.excluidosCompra[String(id)];
+      else state.excluidosCompra[String(id)] = true;
+      localStorage.setItem('pos_compras_excluidos', JSON.stringify(state.excluidosCompra));
+      renderInformeReposicion();
+    }
+
+    function toggleTodosCompra(checked) {
+      if (!state.excluidosCompra) state.excluidosCompra = {};
+      const items = obtenerItemsReposicionVista();
+      items.forEach(i => {
+        if (checked) delete state.excluidosCompra[String(i.id)];
+        else state.excluidosCompra[String(i.id)] = true;
+      });
+      localStorage.setItem('pos_compras_excluidos', JSON.stringify(state.excluidosCompra));
+      renderInformeReposicion();
+    }
+
+    function obtenerItemsReposicionVista() {
+      const agrupar = document.getElementById('repoAgruparMadre')?.checked;
+      if (!agrupar) return calcularItemsReposicion();
+
+      const modo = document.getElementById('reposicionModo').value;
+      const periodo = (document.getElementById('reposicionPeriodo') || {}).value || '7d';
+      const vendidosMap = (modo === 'vendido' || modo === 'objetivo') ? calcularUnidadesVendidasPorProducto(periodo) : {};
+      _autoFamiliasCache = obtenerFamiliasAutomaticas();
+
+      const grupos = new Map();
+      const sueltos = [];
+
+      state.productos.forEach(p => {
+        const fam = detectarFamiliaProducto(p.Nombre);
+        const stock = (Number(p.Stock_Actual) || 0) + (Number(p.Stock_Suc2) || 0);
+        const min = Number(p.Stock_Minimo) || 0;
+        const costo = Number(p.Costo) || 0;
+        const vendido = vendidosMap[p.ID] || 0;
+
+        if (!fam) {
+          let calc = 0;
+          if (modo === 'objetivo' || modo === '1') calc = Math.max(0, min - stock);
+          else if (modo === '2') calc = Math.max(0, min * 2 - stock);
+          else if (modo === '3') calc = Math.max(0, min * 3 - stock);
+          else if (modo === 'vendido') calc = vendido;
+          if (calc > 0 || (modo === 'objetivo' && vendido > 0)) {
+            const customVal = state.cantidadesCompraCustom[p.ID];
+            const aComprar = customVal !== undefined ? Math.max(0, Number(customVal)) : calc;
+            sueltos.push({
+              id: p.ID,
+              nombre: p.Nombre,
+              stock,
+              min,
+              vendido: (modo === 'vendido' || modo === 'objetivo') ? vendido : null,
+              costo,
+              aComprar,
+              subtotalCosto: aComprar * costo,
+              detalleSabores: ''
+            });
+          }
+          return;
+        }
+
+        const key = 'MADRE:' + normalizarTexto(fam.madre);
+        if (!grupos.has(key)) {
+          grupos.set(key, {
+            id: key,
+            madre: fam.madre,
+            stock: 0,
+            min: 0,
+            vendido: 0,
+            costosPos: [],
+            sabores: []
+          });
+        }
+        const g = grupos.get(key);
+        g.stock += stock;
+        g.min += min;
+        g.vendido += vendido;
+        if (costo > 0) g.costosPos.push(costo);
+        g.sabores.push({ variante: fam.variante, stock, min, vendido });
+      });
+
+      const agrupados = [];
+      grupos.forEach(g => {
+        if (g.sabores.length < 2) {
+          const s = g.sabores[0];
+          const prod = state.productos.find(p => {
+            const f = detectarFamiliaProducto(p.Nombre);
+            return f && normalizarTexto(f.madre) === normalizarTexto(g.madre);
+          });
+          if (!prod) return;
+          let calc = 0;
+          if (modo === 'objetivo' || modo === '1') calc = Math.max(0, g.min - g.stock);
+          else if (modo === '2') calc = Math.max(0, g.min * 2 - g.stock);
+          else if (modo === '3') calc = Math.max(0, g.min * 3 - g.stock);
+          else if (modo === 'vendido') calc = g.vendido;
+          if (calc > 0 || (modo === 'objetivo' && g.vendido > 0)) {
+            const costo = g.costosPos.length ? Math.round(g.costosPos.reduce((a, b) => a + b, 0) / g.costosPos.length) : 0;
+            const customVal = state.cantidadesCompraCustom[prod.ID];
+            const aComprar = customVal !== undefined ? Math.max(0, Number(customVal)) : calc;
+            agrupados.push({
+              id: prod.ID,
+              nombre: prod.Nombre,
+              stock: g.stock,
+              min: g.min,
+              vendido: (modo === 'vendido' || modo === 'objetivo') ? g.vendido : null,
+              costo,
+              aComprar,
+              subtotalCosto: aComprar * costo,
+              detalleSabores: ''
+            });
+          }
+          return;
+        }
+
+        let calc = 0;
+        if (modo === 'objetivo' || modo === '1') calc = Math.max(0, g.min - g.stock);
+        else if (modo === '2') calc = Math.max(0, g.min * 2 - g.stock);
+        else if (modo === '3') calc = Math.max(0, g.min * 3 - g.stock);
+        else if (modo === 'vendido') calc = g.vendido;
+
+        if (calc > 0 || (modo === 'objetivo' && g.vendido > 0)) {
+          const costo = g.costosPos.length ? Math.round(g.costosPos.reduce((a, b) => a + b, 0) / g.costosPos.length) : 0;
+          const customVal = state.cantidadesCompraCustom[g.id];
+          const aComprar = customVal !== undefined ? Math.max(0, Number(customVal)) : calc;
+          const det = g.sabores
+            .filter(s => s.stock > 0 || s.min > 0 || s.vendido > 0)
+            .map(s => `${s.variante}: ${s.stock}`)
+            .slice(0, 8)
+            .join(', ');
+          agrupados.push({
+            id: g.id,
+            nombre: `${g.madre} (surtido)`,
+            stock: g.stock,
+            min: g.min,
+            vendido: (modo === 'vendido' || modo === 'objetivo') ? g.vendido : null,
+            costo,
+            aComprar,
+            subtotalCosto: aComprar * costo,
+            detalleSabores: det
+          });
+        }
+      });
+
+      return agrupados.concat(sueltos);
+    }
+
     function renderInformeReposicion() {
       const cont = document.getElementById('listaReposicionContenedor');
-      const items = calcularItemsReposicion();
+      const items = obtenerItemsReposicionVista();
 
       if (items.length === 0) {
         cont.innerHTML = '<div class="bg-emerald-950/40 border border-emerald-800/50 text-emerald-300 text-xs rounded-lg p-4 text-center">✅ No hay productos vendidos en este período ni compras pendientes.</div>';
         return;
       }
 
-      const totalCosto = items.reduce((acc, i) => acc + i.subtotalCosto, 0);
+      const seleccionados = items.filter(i => estaSeleccionadoCompra(i.id));
+      const todosMarcados = seleccionados.length === items.length;
+      const totalCosto = seleccionados.reduce((acc, i) => acc + i.subtotalCosto, 0);
 
       cont.innerHTML = `
-        <table class="w-full min-w-[460px] text-left text-xs mb-3">
+        <table class="w-full min-w-[480px] text-left text-xs mb-3">
           <thead class="border-b border-gray-800 text-gray-400">
             <tr>
+              <th class="py-2 w-8 text-center">
+                <input type="checkbox" ${todosMarcados ? 'checked' : ''} onchange="toggleTodosCompra(this.checked)"
+                  title="Seleccionar / deseleccionar todos" class="accent-emerald-500 cursor-pointer">
+              </th>
               <th class="py-2">Acción Sugerida</th>
               <th>Vendido</th>
               <th>Stock / Mín</th>
@@ -2442,11 +2604,18 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-800/60">
-            ${items.map(i => `
-              <tr>
+            ${items.map(i => {
+              const sel = estaSeleccionadoCompra(i.id);
+              return `
+              <tr class="${sel ? '' : 'opacity-45'} transition">
+                <td class="py-2.5 text-center">
+                  <input type="checkbox" ${sel ? 'checked' : ''} onchange="toggleItemCompra('${escapeHtml(i.id)}', this.checked)"
+                    class="accent-emerald-500 cursor-pointer">
+                </td>
                 <td class="py-2.5 font-medium">
                   <span class="text-amber-300 font-bold">Comprar ${i.aComprar}</span> ${escapeHtml(i.nombre)}
                   ${i.stock <= 0 ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-rose-950 text-rose-400 font-bold">SIN STOCK</span>' : ''}
+                  ${i.detalleSabores ? `<div class="text-[10px] text-gray-500 mt-0.5">Stock por sabor: ${escapeHtml(i.detalleSabores)}</div>` : ''}
                 </td>
                 <td class="text-cyan-400 font-semibold">${i.vendido !== null ? i.vendido : '-'}</td>
                 <td class="text-gray-400">${i.stock} / ${i.min}</td>
@@ -2456,18 +2625,19 @@
                     class="w-20 bg-gray-950 border border-gray-700 rounded px-2 py-1 text-center font-bold text-cyan-400">
                 </td>
                 <td class="text-right font-medium">$${i.subtotalCosto.toLocaleString('es-AR')}</td>
-              </tr>`).join('')}
+              </tr>`;
+            }).join('')}
           </tbody>
         </table>
-        <div class="flex justify-between items-center bg-gray-900/90 border border-gray-800 rounded-lg px-4 py-2.5 text-xs">
-          <span class="text-gray-400">${items.length} producto(s) para reponer</span>
-          <span>Inversión total estimada: <strong class="text-base text-amber-400 ml-1">$${totalCosto.toLocaleString('es-AR')}</strong></span>
+        <div class="flex flex-wrap justify-between items-center gap-2 bg-gray-900/90 border border-gray-800 rounded-lg px-4 py-2.5 text-xs">
+          <span class="text-gray-400"><strong class="text-emerald-400">${seleccionados.length}</strong> de ${items.length} producto(s) seleccionados para WhatsApp / PDF</span>
+          <span>Inversión seleccionada: <strong class="text-base text-amber-400 ml-1">$${totalCosto.toLocaleString('es-AR')}</strong></span>
         </div>`;
     }
 
     function copiarListaCompras() {
-      const items = calcularItemsReposicion().filter(i => i.aComprar > 0);
-      if (items.length === 0) return showToast('No hay productos para comprar', true);
+      const items = obtenerItemsReposicionVista().filter(i => i.aComprar > 0 && estaSeleccionadoCompra(i.id));
+      if (items.length === 0) return showToast('Tildá al menos un producto para copiar', true);
 
       const fecha = new Date().toLocaleDateString('es-AR');
       const totalCosto = items.reduce((acc, i) => acc + i.subtotalCosto, 0);
@@ -2478,19 +2648,19 @@
       ];
 
       navigator.clipboard.writeText(lineas.join('\n'))
-        .then(() => showToast('Lista copiada para pegar en WhatsApp'))
+        .then(() => showToast(`Lista copiada (${items.length} prod.) para pegar en WhatsApp`))
         .catch(() => showToast('No se pudo copiar al portapapeles', true));
     }
 
     function imprimirInformeCompras() {
-      const items = calcularItemsReposicion().filter(i => i.aComprar > 0);
-      if (items.length === 0) return showToast('No hay productos para comprar', true);
+      const items = obtenerItemsReposicionVista().filter(i => i.aComprar > 0 && estaSeleccionadoCompra(i.id));
+      if (items.length === 0) return showToast('Tildá al menos un producto para generar el PDF', true);
 
       const fecha = new Date().toLocaleDateString('es-AR');
       const totalCosto = items.reduce((acc, i) => acc + i.subtotalCosto, 0);
       abrirVentanaImpresion(`Informe de Reposición - ${fecha}`, `
         <h1>Informe de Reposición de Inventario</h1>
-        <p class="sub">Fecha: ${fecha}</p>
+        <p class="sub">Fecha: ${fecha} · ${items.length} producto(s) seleccionados</p>
         <table>
           <thead><tr><th>Orden de Compra</th><th class="num">Stock</th><th class="num">Mínimo</th><th class="num">A Comprar</th><th class="num">Costo Est.</th></tr></thead>
           <tbody>
