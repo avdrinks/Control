@@ -20,7 +20,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="min-h-screen flex flex-col overflow-x-hidden">
 
   <!-- PANTALLA DE LOGIN -->
   <div id="loginScreen" class="fixed inset-0 z-50 bg-[#090d16] flex items-center justify-center p-4">
@@ -137,6 +137,7 @@
     <button onclick="switchTab('combos')" id="tab-combos" class="tab-btn admin-only py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">🎁 Creador de Combos</button>
     <button onclick="switchTab('stock')" id="tab-stock" class="tab-btn admin-only py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">📦 Inventario y Compras</button>
     <button onclick="switchTab('caja')" id="tab-caja" class="tab-btn py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">💰 Cierre de Caja</button>
+    <button onclick="switchTab('reportes')" id="tab-reportes" class="tab-btn admin-only py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">📊 Reportes por Fecha</button>
     <button onclick="switchTab('config')" id="tab-config" class="tab-btn admin-only py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">⚙️ Config y Usuarios</button>
   </nav>
 
@@ -234,8 +235,8 @@
     </section>
 
     <!-- ==================== TAB 2: CREADOR DE COMBOS (SOLO ADMIN) ==================== -->
-    <section id="view-combos" class="hidden grid-cols-1 md:grid-cols-2 gap-6">
-      <div class="card rounded-xl p-5">
+    <section id="view-combos" class="hidden grid-cols-1 md:grid-cols-2 gap-6 min-w-0">
+      <div class="card rounded-xl p-5 min-w-0">
         <h2 class="font-bold text-lg mb-4 text-cyan-400">Armar Nuevo Combo</h2>
         <div class="flex flex-col gap-3 text-sm">
           <div>
@@ -245,10 +246,10 @@
 
           <div class="border border-gray-800 rounded-lg p-3 bg-gray-900/40">
             <label class="text-gray-400 text-xs block mb-2">Agregar productos que descuenta del stock:</label>
-            <div class="flex gap-2 mb-3">
-              <select id="comboSelectProd" class="flex-1 bg-gray-900 border border-gray-700 rounded p-2 text-xs"></select>
-              <input type="number" id="comboCantProd" value="1" min="1" class="w-16 bg-gray-900 border border-gray-700 rounded p-2 text-center text-xs">
-              <button onclick="agregarItemCombo()" class="bg-cyan-600 hover:bg-cyan-500 px-3 rounded text-xs font-bold">+</button>
+            <div class="flex gap-2 mb-3 min-w-0">
+              <select id="comboSelectProd" class="flex-1 min-w-0 w-full bg-gray-900 border border-gray-700 rounded p-2 text-xs truncate"></select>
+              <input type="number" id="comboCantProd" value="1" min="1" class="w-14 shrink-0 bg-gray-900 border border-gray-700 rounded p-2 text-center text-xs">
+              <button onclick="agregarItemCombo()" class="bg-cyan-600 hover:bg-cyan-500 px-3 rounded text-xs font-bold shrink-0">+</button>
             </div>
             <div id="comboItemsLista" class="flex flex-col gap-1.5 text-xs"></div>
           </div>
@@ -273,16 +274,28 @@
         </div>
       </div>
 
-      <div class="card rounded-xl p-5 flex flex-col gap-4">
-        <div class="bg-gray-900/80 border border-purple-900/60 rounded-xl p-4 flex flex-col gap-2.5">
+      <div class="card rounded-xl p-5 flex flex-col gap-4 min-w-0">
+        <div class="bg-gray-900/80 border border-emerald-900/60 rounded-xl p-4 flex flex-col gap-2.5 min-w-0">
+          <h2 class="font-bold text-base text-emerald-300">➕ Sumar Sabor a Combo Madre</h2>
+          <p class="text-xs text-gray-400">Elegí el sabor nuevo que cargaste (ej: <em>Skyy limon</em>) y te lo agrega automáticamente a los combos madre de su marca con el mismo formato y precio.</p>
+          <select id="saborMadreProdSelect" onchange="actualizarPreviewSaborMadre()" class="w-full min-w-0 bg-gray-950 border border-gray-700 rounded-lg p-2 text-xs text-white"></select>
+          <select id="saborMadreTargetSelect" onchange="actualizarPreviewSaborMadre()" class="w-full min-w-0 bg-gray-950 border border-gray-700 rounded-lg p-2 text-xs text-white"></select>
+          <div id="saborMadrePreview" class="text-[11px] text-gray-300 bg-gray-950/70 border border-gray-800 rounded-lg p-2.5 leading-relaxed"></div>
+          <button type="button" id="btnSumarSaborMadre" onclick="sumarSaborAComboMadre()"
+            class="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 w-full py-2 rounded-lg text-xs font-bold text-white">
+            + Agregar Sabor al Combo Madre
+          </button>
+        </div>
+
+        <div class="bg-gray-900/80 border border-purple-900/60 rounded-xl p-4 flex flex-col gap-2.5 min-w-0">
           <h2 class="font-bold text-base text-purple-300">⚡ Actualizador Rápido de Precios</h2>
           <p class="text-xs text-gray-400">Elegí una familia de combos madre para cambiar el precio de todos sus sabores juntos.</p>
-          <select id="madreComboSelect" onchange="precargarPrecioMadreCombo()" class="w-full bg-gray-950 border border-gray-700 rounded-lg p-2 text-xs text-white"></select>
-          <div class="flex gap-2 items-center">
+          <select id="madreComboSelect" onchange="precargarPrecioMadreCombo()" class="w-full min-w-0 bg-gray-950 border border-gray-700 rounded-lg p-2 text-xs text-white"></select>
+          <div class="flex gap-2 items-center min-w-0">
             <input type="number" id="madreComboNuevoPrecio" min="0" placeholder="Nuevo precio ($)"
-              class="flex-1 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-sm font-bold text-cyan-400">
+              class="flex-1 min-w-0 w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-sm font-bold text-cyan-400">
             <button type="button" id="btnActualizarMadreCombo" onclick="actualizarPrecioComboMadre()"
-              class="bg-purple-600 hover:bg-purple-500 px-3.5 py-2 rounded-lg text-xs font-bold text-white shrink-0">
+              class="bg-purple-600 hover:bg-purple-500 px-3 py-2 rounded-lg text-xs font-bold text-white shrink-0">
               Aplicar a todos
             </button>
           </div>
@@ -303,12 +316,17 @@
     <!-- ==================== TAB 3: INVENTARIO Y COMPRAS (SOLO ADMIN) ==================== -->
     <section id="view-stock" class="hidden flex-col gap-6">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="card rounded-xl p-5">
+        <div class="card rounded-xl p-5 min-w-0">
           <h2 class="font-bold text-base mb-3 text-cyan-400">+ Agregar Producto Nuevo</h2>
           <div class="grid grid-cols-2 gap-3 text-xs">
             <div class="col-span-2">
               <label class="text-gray-400">Nombre del Producto</label>
-              <input type="text" id="newProdNombre" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+              <input type="text" id="newProdNombre" oninput="actualizarPreviewAutoFamilia()" placeholder="Ej: Skyy mango o New style evo sandia" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1">
+              <div id="newProdFamiliaPreview" class="hidden mt-2 bg-emerald-950/50 border border-emerald-800/70 rounded-lg p-2.5 text-[11px] text-emerald-200 leading-relaxed"></div>
+              <label id="newProdAutoCombosWrap" class="hidden mt-1.5 items-center gap-2 text-[11px] text-gray-300 cursor-pointer select-none">
+                <input type="checkbox" id="newProdAutoCombos" checked class="accent-emerald-500">
+                <span>Agregar automáticamente este sabor como variante en los combos madre de su marca</span>
+              </label>
             </div>
             <div>
               <label class="text-gray-400">Categoría</label>
@@ -342,13 +360,13 @@
           </div>
         </div>
 
-        <div class="card rounded-xl p-5">
+        <div class="card rounded-xl p-5 min-w-0">
           <h2 class="font-bold text-base mb-3 text-emerald-400">Ingreso de Mercadería / Ajuste</h2>
           <div class="flex flex-col gap-3 text-xs">
             <div class="grid grid-cols-3 gap-2">
               <div class="col-span-2">
                 <label class="text-gray-400">Seleccionar Producto</label>
-                <select id="ajusteSelectProd" class="w-full bg-gray-900 border border-gray-700 rounded p-2 mt-1"></select>
+                <select id="ajusteSelectProd" class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded p-2 mt-1"></select>
               </div>
               <div>
                 <label class="text-gray-400">Sucursal</label>
@@ -392,7 +410,7 @@
           <h2 class="font-bold text-base mb-1 text-cyan-400">🛒 Compra Conjunta (2 Sucursales)</h2>
           <p class="text-xs text-gray-400 mb-3">Cargá lo que compraste hoy y repartí cuánto va a cada sucursal.</p>
           <div class="flex flex-col gap-2.5 text-xs">
-            <select id="compraProdSelect" class="w-full bg-gray-900 border border-gray-700 rounded p-2"></select>
+            <select id="compraProdSelect" class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded p-2"></select>
             <div class="grid grid-cols-4 gap-2">
               <div>
                 <label class="text-gray-400">+ Suc 1</label>
@@ -432,7 +450,7 @@
           <h2 class="font-bold text-base mb-1 text-purple-300">🚚 Trasladar Stock entre Sucursales</h2>
           <p class="text-xs text-gray-400 mb-3">Mové mercadería de una sucursal a otra sin afectar ventas ni caja.</p>
           <div class="flex flex-col gap-2.5 text-xs">
-            <select id="trasladoProdSelect" class="w-full bg-gray-900 border border-gray-700 rounded p-2"></select>
+            <select id="trasladoProdSelect" class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded p-2"></select>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="text-gray-400">Origen → Destino</label>
@@ -466,17 +484,24 @@
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <label class="text-gray-400">Modo:</label>
             <select id="reposicionModo" onchange="togglePeriodoReposicion(); renderInformeReposicion()" class="bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5">
-              <option value="vendido" selected>Reponer lo vendido</option>
+              <option value="objetivo" selected>No perder stock (Objetivo creciente)</option>
+              <option value="vendido">Reponer lo vendido (por fechas)</option>
               <option value="2">Llegar a 2x Mínimo</option>
               <option value="3">Llegar a 3x Mínimo</option>
               <option value="1">Solo cubrir el Mínimo</option>
             </select>
-            <select id="reposicionPeriodo" onchange="renderInformeReposicion()" class="bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5">
+            <select id="reposicionPeriodo" onchange="togglePeriodoReposicion(); renderInformeReposicion()" class="hidden bg-gray-900 border border-gray-700 rounded px-2.5 py-1.5">
               <option value="7d">Últimos 7 días</option>
               <option value="cierre">Desde último cierre</option>
               <option value="hoy">Hoy</option>
               <option value="30d">Últimos 30 días</option>
+              <option value="rango">Entre fechas (calendario)</option>
             </select>
+            <div id="repoRangoFechasWrap" class="hidden items-center gap-1.5">
+              <input type="date" id="repoDesde" onchange="renderInformeReposicion()" class="bg-gray-900 border border-gray-700 rounded px-2 py-1 text-xs text-white">
+              <span class="text-gray-500">a</span>
+              <input type="date" id="repoHasta" onchange="renderInformeReposicion()" class="bg-gray-900 border border-gray-700 rounded px-2 py-1 text-xs text-white">
+            </div>
             <button onclick="copiarListaCompras()" class="bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded font-bold text-white">📋 Copiar para WhatsApp</button>
             <button onclick="imprimirInformeCompras()" class="bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded font-medium text-white">🖨️ Imprimir / PDF</button>
           </div>
@@ -540,7 +565,7 @@
       </div>
 
       <div class="lg:col-span-2 flex flex-col gap-6">
-        <div class="card rounded-xl p-5">
+        <div class="card rounded-xl p-5 min-w-0">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
             <h2 class="font-bold text-lg text-cyan-400">Arqueo y Cierre de Caja del Turno</h2>
             <label class="text-xs flex items-center gap-1.5 text-gray-300 cursor-pointer">
@@ -618,7 +643,7 @@
         </div>
 
         <!-- Historial de Informes Guardados -->
-        <div class="card rounded-xl p-5">
+        <div class="card rounded-xl p-5 min-w-0">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
             <h3 class="font-bold text-sm text-cyan-400">📑 Informes Guardados (Cobros, Arqueos y Cierres)</h3>
             <select id="filtroTipoInforme" onchange="renderHistorialInformes()" class="bg-gray-900 border border-gray-700 rounded px-2.5 py-1 text-xs">
@@ -634,7 +659,107 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 5: CONFIG Y USUARIOS (SOLO ADMIN) ==================== -->
+    <!-- ==================== TAB 5: REPORTES POR FECHA (SOLO ADMIN) ==================== -->
+    <section id="view-reportes" class="hidden flex-col gap-5 max-w-5xl mx-auto">
+      <div class="card rounded-xl p-5 flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-lg text-cyan-400">📊 Informes por Fechas, Más Vendidos e Históricos</h2>
+            <p class="text-xs text-gray-400">Consultá ventas, ganancia real, ranking de lo más vendido y compará años anteriores.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="setRangoReporte('mes')" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-200">Este mes</button>
+            <button type="button" onclick="setRangoReporte('mes_anterior')" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-200">Mes pasado</button>
+            <button type="button" onclick="setRangoReporte('anio')" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded-lg text-xs font-medium text-gray-200">Este año</button>
+            <button type="button" onclick="cargarComparativaAnios()" id="btnCompararAnios" class="bg-violet-700 hover:bg-violet-600 px-3 py-1.5 rounded-lg text-xs font-bold text-white disabled:opacity-50">⚖️ Comparar Años</button>
+          </div>
+        </div>
+
+        <div id="repBannerArchivo" class="bg-gray-900/70 border border-gray-800 rounded-lg px-3 py-2 text-[11px] text-gray-300 flex flex-wrap items-center justify-between gap-2">
+          <span>🗓️ Próximo archivado automático: <strong class="text-amber-400">Cargando...</strong></span>
+          <span class="text-gray-400">Solo mueve años cerrados; nunca borra ventas del día ni fiados pendientes.</span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+          <div class="min-w-0">
+            <label class="text-xs text-gray-400">Fuente de Datos</label>
+            <select id="repFuente" onchange="onChangeFuenteReporte()" class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded-lg p-2.5 mt-1 text-sm text-white">
+              <option value="ACTUAL">Año Actual (Hoja Activa)</option>
+            </select>
+          </div>
+          <div class="min-w-0">
+            <label class="text-xs text-gray-400">Desde</label>
+            <input type="date" id="repDesde" class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded-lg p-2.5 mt-1 text-sm text-white">
+          </div>
+          <div class="min-w-0">
+            <label class="text-xs text-gray-400">Hasta</label>
+            <input type="date" id="repHasta" class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded-lg p-2.5 mt-1 text-sm text-white">
+          </div>
+          <div>
+            <button type="button" onclick="consultarReporteFechas()" id="btnConsultarReporte" class="btn-primary w-full py-2.5 rounded-lg font-bold text-sm text-white disabled:opacity-50">
+              🔍 Consultar
+            </button>
+          </div>
+          <div>
+            <button type="button" onclick="imprimirReporteFechas()" id="btnImprimirReporte" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 w-full py-2.5 rounded-lg font-bold text-sm text-gray-200 disabled:opacity-50" disabled>
+              🖨️ Imprimir / PDF
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="comparativaAniosBox" class="hidden card rounded-xl p-5 flex-col gap-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-base text-violet-300">⚖️ Comparativa Anual (Año Actual vs. Históricos)</h3>
+          <button type="button" onclick="document.getElementById('comparativaAniosBox').classList.add('hidden')" class="text-xs text-gray-400 hover:text-white">Cerrar ✕</button>
+        </div>
+        <div id="comparativaAniosContenido" class="overflow-x-auto text-xs"></div>
+      </div>
+
+      <div id="reporteFechasResultado" class="hidden flex-col gap-5">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="card rounded-xl p-4">
+            <span class="text-xs text-gray-400 block">Total Vendido</span>
+            <strong id="repTotalVendido" class="text-xl font-bold text-cyan-400">$0</strong>
+            <span id="repCantVentas" class="text-[11px] text-gray-500 block mt-0.5">0 ventas</span>
+          </div>
+          <div class="card rounded-xl p-4">
+            <span class="text-xs text-gray-400 block">Ganancia Bruta</span>
+            <strong id="repTotalGanancia" class="text-xl font-bold text-emerald-400">$0</strong>
+            <span id="repMargenProm" class="text-[11px] text-gray-500 block mt-0.5">Margen: 0%</span>
+          </div>
+          <div class="card rounded-xl p-4">
+            <span class="text-xs text-gray-400 block">Gastos del Período</span>
+            <strong id="repTotalGastos" class="text-xl font-bold text-rose-400">$0</strong>
+            <span id="repGastosDetalle" class="text-[11px] text-gray-500 block mt-0.5">Ef: $0 · Tr: $0</span>
+          </div>
+          <div class="card rounded-xl p-4">
+            <span class="text-xs text-gray-400 block">Fiado Pendiente</span>
+            <strong id="repFiadoPendiente" class="text-xl font-bold text-amber-400">$0</strong>
+            <span class="text-[11px] text-gray-500 block mt-0.5">Por cobrar en el rango</span>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="card rounded-xl p-5 flex flex-col gap-2 text-sm">
+            <h3 class="font-bold text-gray-200 mb-1">Desglose por Medio y Sucursal</h3>
+            <div class="flex justify-between py-1 border-b border-gray-800/80"><span class="text-gray-400">💵 Efectivo cobrado:</span><strong id="repEfectivo" class="text-white">$0</strong></div>
+            <div class="flex justify-between py-1 border-b border-gray-800/80"><span class="text-gray-400">🏦 Transferencia cobrada:</span><strong id="repTransf" class="text-white">$0</strong></div>
+            <div class="flex justify-between py-1 border-b border-gray-800/80"><span class="text-gray-400">🏪 Sucursal 1:</span><strong id="repSuc1" class="text-cyan-300">$0</strong></div>
+            <div class="flex justify-between py-1"><span class="text-gray-400">🏪 Sucursal 2:</span><strong id="repSuc2" class="text-violet-300">$0</strong></div>
+          </div>
+
+          <div class="card rounded-xl p-5 flex flex-col gap-2 text-sm">
+            <h3 class="font-bold text-gray-200 mb-1">🏆 Top Productos / Combos Vendidos</h3>
+            <div id="repTopProductos" class="flex flex-col gap-1.5 max-h-56 overflow-y-auto text-xs">
+              <p class="text-gray-500">Consultá un rango de fechas para ver el ranking.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: CONFIG Y USUARIOS (SOLO ADMIN) ==================== -->
     <section id="view-config" class="hidden grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl mx-auto">
       <div class="card rounded-xl p-6 flex flex-col gap-4 text-sm h-fit">
         <h2 class="font-bold text-lg text-cyan-400">Conexión con Google Sheets</h2>
@@ -677,6 +802,44 @@
         <div class="border-t border-gray-800 pt-3">
           <h3 class="text-xs font-bold text-gray-400 uppercase mb-2">Usuarios Activos</h3>
           <div id="listaUsuariosConfig" class="flex flex-col gap-2 text-xs"></div>
+        </div>
+      </div>
+
+      <div class="card rounded-xl p-6 flex flex-col gap-4 text-sm md:col-span-2">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-lg text-amber-400">🗄️ Capacidad del Libro y Archivo Histórico Anual</h2>
+            <p class="text-xs text-gray-400">Monitoreo de celdas de Google Sheets (límite 10M) y cierre anual para guardar años anteriores en un archivo aparte sin perder fiados pendientes.</p>
+          </div>
+        </div>
+        <div id="saludSheetsInfo" class="bg-gray-900/70 border border-gray-800 rounded-lg p-4 text-xs text-gray-300">
+          Conectá con Google Sheets para ver el uso actual del libro.
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end bg-gray-900/50 border border-gray-800 rounded-lg p-3">
+          <div class="sm:col-span-2 min-w-0">
+            <label class="text-xs text-gray-400">Correo para recordatorio cada 1° de enero</label>
+            <input type="email" id="emailRecordatorioInput" placeholder="tu@correo.com" class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded-lg p-2 mt-1 text-xs text-white">
+          </div>
+          <div>
+            <button type="button" onclick="guardarEmailRecordatorioUI()" id="btnGuardarEmailRec" class="bg-cyan-700 hover:bg-cyan-600 disabled:opacity-50 w-full py-2 rounded-lg font-bold text-white text-xs">
+              ✉️ Guardar Correo
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-end justify-between gap-3">
+          <p class="text-[11px] text-gray-500 flex-1">
+            El archivado es <strong>100% manual</strong>: cuando vos lo decidís, mueve ventas, gastos, cierres e informes de ese año a un Google Sheet llamado <strong>AV Drinks - Histórico Anual [AÑO]</strong>. Las ventas fiadas <strong>PENDIENTES</strong> se conservan siempre en la hoja activa.
+          </p>
+          <div class="flex items-end gap-2 shrink-0">
+            <div>
+              <label class="text-[11px] text-gray-400 block">Año a archivar</label>
+              <input type="number" id="anioArchivarInput" class="w-24 bg-gray-900 border border-gray-700 rounded-lg p-2 mt-1 text-xs text-white text-center font-bold">
+            </div>
+            <button type="button" onclick="ejecutarArchivadoAnualUI()" id="btnArchivarAnual" class="bg-amber-600 hover:bg-amber-500 disabled:opacity-50 px-4 py-2.5 rounded-lg font-bold text-white text-xs whitespace-nowrap">
+              📦 Archivar Año Manualmente
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -729,6 +892,9 @@
       carrito: [],
       comboDraft: [],
       informeActualModal: null,
+      saludSheets: null,
+      historicosAnuales: [],
+      ultimoReporteFechas: null,
       cantidadesCompraCustom: JSON.parse(localStorage.getItem('pos_compras_custom') || '{}')
     };
 
@@ -856,7 +1022,7 @@
       });
       const target = document.getElementById('view-' + tab);
       target.classList.remove('hidden');
-      target.classList.add(tab === 'stock' ? 'flex' : 'grid');
+      target.classList.add((tab === 'stock' || tab === 'reportes') ? 'flex' : 'grid');
 
       document.querySelectorAll('.tab-btn').forEach(b => {
         b.classList.remove('border-cyan-400', 'text-cyan-400');
@@ -871,7 +1037,8 @@
         renderHistorialInformes();
       }
       if (tab === 'stock') renderInformeReposicion();
-      if (tab === 'config') renderListaUsuarios();
+      if (tab === 'reportes') initTabReportes();
+      if (tab === 'config') { renderListaUsuarios(); renderSaludSheets(); }
       const mBar = document.getElementById('mobileCartBar');
       if (mBar) {
         const tieneItems = state.carrito.length > 0;
@@ -954,6 +1121,8 @@
           }
           state.usuariosLista = data.usuariosLista || [];
           state.ultimoCierre = data.ultimoCierre || null;
+          state.saludSheets = data.saludSheets || null;
+          state.historicosAnuales = data.historicosAnuales || [];
           badge.textContent = 'Conectado a Sheets';
           const lsOk = document.getElementById('loginSyncStatus');
           if (lsOk) { lsOk.textContent = '🟢 Conectado a Google Sheets'; lsOk.className = 'text-[11px] text-center font-medium text-emerald-400'; }
@@ -1265,8 +1434,11 @@
     }
 
     function detectarFamiliaCombo(nombreCombo) {
-      const str = String(nombreCombo || '').trim();
-      const partes = str.split('+').map(s => s.trim());
+      if (!_autoFamiliasCache || _autoFamiliasCache.size === 0) {
+        _autoFamiliasCache = obtenerFamiliasAutomaticas();
+      }
+      const str = String(nombreCombo || '').trim().replace(/^combo\s+/i, '').replace(/\s+/g, ' ');
+      const partes = str.split('+').map(s => s.trim()).filter(Boolean);
       if (partes.length < 2) return null;
       const base = partes[0];
       const resto = partes.slice(1).join(' + ');
@@ -1274,6 +1446,9 @@
       if (!fam) return null;
       return {
         madre: `${fam.madre} + ${resto}`,
+        madreKey: normalizarTexto(`${fam.madre} + ${resto}`),
+        baseMadre: fam.madre,
+        resto: resto,
         variante: fam.variante
       };
     }
@@ -1376,7 +1551,7 @@
           .forEach(c => {
             const fam = detectarFamiliaCombo(c.Nombre_Combo);
             if (fam) {
-              const key = 'CM:' + fam.madre.toLowerCase();
+              const key = 'CM:' + (fam.madreKey || normalizarTexto(fam.madre));
               if (!gruposCombos.has(key)) {
                 gruposCombos.set(key, { key, titulo: fam.madre, esCombo: true, items: [] });
               }
@@ -1772,6 +1947,14 @@
       document.getElementById('ajusteSelectProd').innerHTML = optsStock;
       document.getElementById('compraProdSelect').innerHTML = optsStock;
       document.getElementById('trasladoProdSelect').innerHTML = optsStock;
+      const saborSel = document.getElementById('saborMadreProdSelect');
+      if (saborSel) {
+        const prev = saborSel.value;
+        saborSel.innerHTML = state.productos
+          .map(p => `<option value="${escapeHtml(p.ID)}">${escapeHtml(p.Nombre)}</option>`).join('');
+        if (prev && [...saborSel.options].some(o => o.value === prev)) saborSel.value = prev;
+        if (typeof actualizarPreviewSaborMadre === 'function') actualizarPreviewSaborMadre();
+      }
     }
 
     function agregarItemCombo() {
@@ -1836,14 +2019,16 @@
 
     function obtenerGruposCombosAdmin() {
       _autoFamiliasCache = obtenerFamiliasAutomaticas();
-      const grupos = new Map();
+      const porKey = new Map();
       state.combos.forEach(c => {
         const fam = detectarFamiliaCombo(c.Nombre_Combo);
         if (!fam) return;
-        const key = fam.madre;
-        if (!grupos.has(key)) grupos.set(key, []);
-        grupos.get(key).push(c);
+        const normKey = fam.madreKey || normalizarTexto(fam.madre);
+        if (!porKey.has(normKey)) porKey.set(normKey, { titulo: fam.madre, items: [] });
+        porKey.get(normKey).items.push(c);
       });
+      const grupos = new Map();
+      porKey.forEach(v => grupos.set(v.titulo, v.items));
       return grupos;
     }
 
@@ -1986,8 +2171,26 @@
       try {
         const res = await postAction('crearProducto', payload);
         if (res.status === 'ok') {
-          showToast('Producto agregado');
+          const autoCheck = document.getElementById('newProdAutoCombos');
+          let combosCreados = 0;
+          if (res.id && autoCheck && autoCheck.checked) {
+            const { crear } = calcularCombosParaProductoVirtual({ ID: res.id, Nombre: payload.nombre });
+            for (const c of crear) {
+              const rCombo = await postAction('crearCombo', {
+                nombre: c.nombre,
+                precio: c.precio,
+                componentes: c.componentes
+              });
+              if (rCombo && rCombo.status === 'ok') combosCreados++;
+            }
+          }
+          if (combosCreados > 0) {
+            showToast(`✅ Producto agregado + ${combosCreados} combo(s) sumados automáticamente`);
+          } else {
+            showToast('Producto agregado');
+          }
           document.getElementById('newProdNombre').value = '';
+          actualizarPreviewAutoFamilia();
           await cargarDatos();
         } else {
           showToast('Error: ' + (res.message || 'No se pudo crear'), true);
@@ -2034,7 +2237,24 @@
     function togglePeriodoReposicion() {
       const modo = document.getElementById('reposicionModo').value;
       const per = document.getElementById('reposicionPeriodo');
-      if (per) per.classList.toggle('hidden', modo !== 'vendido');
+      const wrap = document.getElementById('repoRangoFechasWrap');
+      const mostrarPeriodo = (modo === 'vendido');
+      if (per) per.classList.toggle('hidden', !mostrarPeriodo);
+      if (wrap) {
+        const esRango = mostrarPeriodo && per && per.value === 'rango';
+        wrap.classList.toggle('hidden', !esRango);
+        wrap.classList.toggle('flex', esRango);
+        if (esRango) {
+          const dEl = document.getElementById('repoDesde');
+          const hEl = document.getElementById('repoHasta');
+          const hoy = new Date();
+          if (dEl && !dEl.value) {
+            const hace7 = new Date(hoy.getTime() - 7 * 24 * 60 * 60 * 1000);
+            dEl.value = toIsoLocal(hace7);
+          }
+          if (hEl && !hEl.value) hEl.value = toIsoLocal(hoy);
+        }
+      }
     }
 
     function calcularUnidadesVendidasPorProducto(periodo) {
@@ -2044,6 +2264,7 @@
       const fechaUltimoCierre = state.ultimoCierre ? parseFechaAR(state.ultimoCierre.Fecha_Hora) : null;
 
       let desdeMs = 0;
+      let hastaMs = Infinity;
       if (periodo === 'hoy') {
         desdeMs = inicioHoy.getTime();
       } else if (periodo === '7d') {
@@ -2052,6 +2273,17 @@
         desdeMs = ahora.getTime() - 30 * 24 * 60 * 60 * 1000;
       } else if (periodo === 'cierre' && fechaUltimoCierre) {
         desdeMs = fechaUltimoCierre.getTime();
+      } else if (periodo === 'rango') {
+        const dVal = document.getElementById('repoDesde')?.value;
+        const hVal = document.getElementById('repoHasta')?.value;
+        if (dVal) {
+          const p1 = dVal.split('-').map(Number);
+          desdeMs = new Date(p1[0], p1[1] - 1, p1[2], 0, 0, 0, 0).getTime();
+        }
+        if (hVal) {
+          const p2 = hVal.split('-').map(Number);
+          hastaMs = new Date(p2[0], p2[1] - 1, p2[2], 23, 59, 59, 999).getTime();
+        }
       }
 
       const prodByName = new Map();
@@ -2062,7 +2294,7 @@
 
       state.ventas.forEach(v => {
         const f = parseFechaAR(v.Fecha_Hora);
-        if (desdeMs > 0 && (!f || f.getTime() < desdeMs)) return;
+        if ((desdeMs > 0 || hastaMs < Infinity) && (!f || f.getTime() < desdeMs || f.getTime() > hastaMs)) return;
 
         const partes = String(v.Detalle || '').split('|');
         partes.forEach(raw => {
@@ -2097,6 +2329,35 @@
 
     function calcularItemsReposicion() {
       const modo = document.getElementById('reposicionModo').value;
+
+      if (modo === 'objetivo') {
+        const periodo = (document.getElementById('reposicionPeriodo') || {}).value || '7d';
+        const vendidosMap = calcularUnidadesVendidasPorProducto(periodo);
+
+        return state.productos
+          .map(p => {
+            const stock = (Number(p.Stock_Actual) || 0) + (Number(p.Stock_Suc2) || 0);
+            const min = Number(p.Stock_Minimo) || 0;
+            const costo = Number(p.Costo) || 0;
+            const vendido = vendidosMap[p.ID] || 0;
+            const faltante = Math.max(0, min - stock);
+            const customVal = state.cantidadesCompraCustom[p.ID];
+            const aComprar = customVal !== undefined ? Math.max(0, Number(customVal)) : faltante;
+            return {
+              id: p.ID,
+              nombre: p.Nombre,
+              categoria: p.Categoria,
+              stock,
+              min,
+              vendido,
+              costo,
+              faltante,
+              aComprar,
+              subtotalCosto: aComprar * costo
+            };
+          })
+          .filter(i => i.faltante > 0 || i.vendido > 0);
+      }
 
       if (modo === 'vendido') {
         const periodo = (document.getElementById('reposicionPeriodo') || {}).value || '7d';
@@ -2800,6 +3061,686 @@
         await cargarDatos();
       }
     }
+
+    // ==================== REPORTES POR FECHA, COMPARATIVA Y SALUD SHEETS ====================
+    function fmtMoney(n) {
+      return '$' + Math.round(Number(n) || 0).toLocaleString('es-AR');
+    }
+
+    function toIsoLocal(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function setRangoReporte(tipo) {
+      const fuenteSel = document.getElementById('repFuente');
+      if (fuenteSel) fuenteSel.value = 'ACTUAL';
+      const hoy = new Date();
+      let desde, hasta;
+      if (tipo === 'mes') {
+        desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+        hasta = hoy;
+      } else if (tipo === 'mes_anterior') {
+        desde = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
+        hasta = new Date(hoy.getFullYear(), hoy.getMonth(), 0);
+      } else {
+        desde = new Date(hoy.getFullYear(), 0, 1);
+        hasta = hoy;
+      }
+      document.getElementById('repDesde').value = toIsoLocal(desde);
+      document.getElementById('repHasta').value = toIsoLocal(hasta);
+    }
+
+    function poblarFuentesReporte() {
+      const sel = document.getElementById('repFuente');
+      if (!sel) return;
+      const valActual = sel.value || 'ACTUAL';
+      let opts = '<option value="ACTUAL">Año Actual (Hoja Activa)</option>';
+      (state.historicosAnuales || []).forEach(h => {
+        if (!h.idArchivo) return;
+        opts += `<option value="${h.idArchivo}" data-anio="${h.anio || ''}">📁 Histórico ${h.anio || h.nombre}</option>`;
+      });
+      sel.innerHTML = opts;
+      if ([...sel.options].some(o => o.value === valActual)) sel.value = valActual;
+    }
+
+    function onChangeFuenteReporte() {
+      const sel = document.getElementById('repFuente');
+      if (!sel) return;
+      const opt = sel.options[sel.selectedIndex];
+      const anio = opt ? opt.getAttribute('data-anio') : null;
+      if (sel.value !== 'ACTUAL' && anio) {
+        document.getElementById('repDesde').value = `${anio}-01-01`;
+        document.getElementById('repHasta').value = `${anio}-12-31`;
+      } else if (sel.value === 'ACTUAL') {
+        setRangoReporte('mes');
+      }
+      consultarReporteFechas();
+    }
+
+    function renderBannerArchivado() {
+      const banner = document.getElementById('repBannerArchivo');
+      if (!banner) return;
+      const s = state.saludSheets;
+      if (!s) {
+        banner.innerHTML = '<span>🔔 Recordatorio por correo: <strong class="text-amber-400">1° de enero a las 10:00 hs</strong></span><span class="text-gray-400">Archivado 100% manual desde Config; nunca mueve ni borra nada solo.</span>';
+        return;
+      }
+      const estado = s.recordatorioActivo
+        ? '<span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800">Recordatorio ACTIVO</span>'
+        : '<span class="px-2 py-0.5 rounded bg-amber-950 text-amber-400 border border-amber-800">Recordatorio sin activar</span>';
+      banner.innerHTML = `
+        <span>🔔 Recordatorio anual por correo: <strong class="text-amber-300">${s.proximoRecordatorio || '01/01 a las 10:00 hs'}</strong> ${estado}</span>
+        <span class="text-gray-400">Archivado 100% manual desde Config; nunca borra ni mueve nada solo.</span>
+      `;
+    }
+
+    function initTabReportes() {
+      poblarFuentesReporte();
+      renderBannerArchivado();
+      const dEl = document.getElementById('repDesde');
+      const hEl = document.getElementById('repHasta');
+      if (dEl && !dEl.value) setRangoReporte('mes');
+      if (dEl && hEl && dEl.value && hEl.value && !state.ultimoReporteFechas) {
+        consultarReporteFechas();
+      }
+    }
+
+    function calcularReporteLocal(desdeIso, hastaIso) {
+      const p1 = desdeIso.split('-').map(Number);
+      const p2 = hastaIso.split('-').map(Number);
+      const desde = new Date(p1[0], p1[1] - 1, p1[2], 0, 0, 0, 0);
+      const hasta = new Date(p2[0], p2[1] - 1, p2[2], 23, 59, 59, 999);
+
+      let cantidadVentas = 0, totalVendido = 0, totalGanancia = 0, totalEfectivo = 0, totalTransf = 0, totalFiadoPendiente = 0, suc1Total = 0, suc2Total = 0;
+      const rankingMap = {};
+
+      (state.ventas || []).forEach(v => {
+        const f = parseFechaAR(v.Fecha_Hora);
+        if (!f || f < desde || f > hasta) return;
+        cantidadVentas++;
+        const tot = Number(v.Total) || 0;
+        const gan = Number(v.Ganancia) || 0;
+        const ef = Number(v.Efectivo) || 0;
+        const tr = Number(v.Transferencia) || 0;
+        const est = String(v.Estado_Pago || 'PAGADO').toUpperCase();
+        const suc = String(v.Sucursal || 'Sucursal 1');
+
+        totalVendido += tot;
+        totalGanancia += gan;
+        totalEfectivo += ef;
+        totalTransf += tr;
+        if (est === 'PENDIENTE' || (String(v.Metodo_Pago || '').toLowerCase() === 'fiado' && est !== 'PAGADO')) {
+          totalFiadoPendiente += tot;
+        }
+        if (suc === 'Sucursal 2') suc2Total += tot;
+        else suc1Total += tot;
+
+        String(v.Detalle || '').split('|').forEach(part => {
+          const m = part.trim().match(/^(\d+(?:\.\d+)?)x\s+(.+)$/i);
+          if (!m) return;
+          const cant = Number(m[1]) || 0;
+          const nombre = m[2].trim();
+          rankingMap[nombre] = (rankingMap[nombre] || 0) + cant;
+        });
+      });
+
+      let gastosEf = 0, gastosTr = 0;
+      (state.gastos || []).forEach(g => {
+        const f = parseFechaAR(g.Fecha_Hora);
+        if (!f || f < desde || f > hasta) return;
+        const m = Number(g.Monto) || 0;
+        if (String(g.Metodo || '') === 'Transferencia') gastosTr += m;
+        else gastosEf += m;
+      });
+
+      const topProductos = Object.keys(rankingMap)
+        .map(nombre => ({ nombre, cantidad: rankingMap[nombre] }))
+        .sort((a, b) => b.cantidad - a.cantidad)
+        .slice(0, 30);
+
+      return {
+        desde: desdeIso, hasta: hastaIso,
+        cantidadVentas, totalVendido, totalGanancia, totalEfectivo, totalTransf,
+        totalFiadoPendiente, gastosEf, gastosTr, suc1Total, suc2Total, topProductos
+      };
+    }
+
+    function renderReporteFechas(resumen) {
+      state.ultimoReporteFechas = resumen;
+      const box = document.getElementById('reporteFechasResultado');
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+
+      const totalGastos = (Number(resumen.gastosEf) || 0) + (Number(resumen.gastosTr) || 0);
+      const margen = resumen.totalVendido > 0 ? Math.round((resumen.totalGanancia / resumen.totalVendido) * 100) : 0;
+
+      document.getElementById('repTotalVendido').textContent = fmtMoney(resumen.totalVendido);
+      document.getElementById('repCantVentas').textContent = `${resumen.cantidadVentas} ventas registradas`;
+      document.getElementById('repTotalGanancia').textContent = fmtMoney(resumen.totalGanancia);
+      document.getElementById('repMargenProm').textContent = `Margen promedio: ${margen}%`;
+      document.getElementById('repTotalGastos').textContent = fmtMoney(totalGastos);
+      document.getElementById('repGastosDetalle').textContent = `Ef: ${fmtMoney(resumen.gastosEf)} · Tr: ${fmtMoney(resumen.gastosTr)}`;
+      document.getElementById('repFiadoPendiente').textContent = fmtMoney(resumen.totalFiadoPendiente);
+
+      document.getElementById('repEfectivo').textContent = fmtMoney(resumen.totalEfectivo);
+      document.getElementById('repTransf').textContent = fmtMoney(resumen.totalTransf);
+      document.getElementById('repSuc1').textContent = fmtMoney(resumen.suc1Total);
+      document.getElementById('repSuc2').textContent = fmtMoney(resumen.suc2Total);
+
+      const topCont = document.getElementById('repTopProductos');
+      if (!resumen.topProductos || resumen.topProductos.length === 0) {
+        topCont.innerHTML = '<p class="text-gray-500">No hubo ventas en el rango seleccionado.</p>';
+      } else {
+        topCont.innerHTML = resumen.topProductos.map((p, idx) => `
+          <div class="flex justify-between items-center py-1 border-b border-gray-800/70">
+            <span class="text-gray-300 truncate pr-2">${idx + 1}. ${p.nombre}</span>
+            <strong class="text-cyan-400 shrink-0">${p.cantidad} u.</strong>
+          </div>
+        `).join('');
+      }
+
+      document.getElementById('btnImprimirReporte').disabled = false;
+    }
+
+    async function consultarReporteFechas() {
+      const desde = document.getElementById('repDesde').value;
+      const hasta = document.getElementById('repHasta').value;
+      const fileId = document.getElementById('repFuente')?.value || 'ACTUAL';
+      if (!desde || !hasta) return showToast('Elegí las fechas Desde y Hasta', true);
+      if (desde > hasta) return showToast('La fecha Desde no puede ser mayor a Hasta', true);
+
+      const btn = document.getElementById('btnConsultarReporte');
+      btn.disabled = true;
+      btn.textContent = 'Consultando...';
+
+      try {
+        if (state.apiUrl) {
+          const res = await postAction('getReporteFechas', { desde, hasta, fileId });
+          if (res.status === 'ok' && res.resumen) {
+            renderReporteFechas(res.resumen);
+          } else {
+            throw new Error(res.message || 'Error al consultar reporte');
+          }
+        } else {
+          renderReporteFechas(calcularReporteLocal(desde, hasta));
+        }
+      } catch (e) {
+        console.warn('Fallback reporte local:', e);
+        if (fileId === 'ACTUAL') {
+          renderReporteFechas(calcularReporteLocal(desde, hasta));
+          showToast('Calculado con datos locales en memoria');
+        } else {
+          showToast('Error al consultar archivo histórico: ' + e.message, true);
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔍 Consultar';
+      }
+    }
+
+    async function cargarComparativaAnios() {
+      if (!state.apiUrl) return showToast('Conectá con Google Sheets para comparar históricos', true);
+      const btn = document.getElementById('btnCompararAnios');
+      btn.disabled = true;
+      btn.textContent = 'Comparando...';
+
+      try {
+        const res = await postAction('compararAnios', {});
+        if (res.status !== 'ok') throw new Error(res.message || 'Error al comparar');
+        const lista = res.comparativa || [];
+        const box = document.getElementById('comparativaAniosBox');
+        const cont = document.getElementById('comparativaAniosContenido');
+        box.classList.remove('hidden');
+        box.classList.add('flex');
+
+        if (lista.length === 0) {
+          cont.innerHTML = '<p class="text-gray-400">No hay datos anuales para comparar todavía.</p>';
+          return;
+        }
+
+        const rowsHtml = lista.map(a => {
+          const gastos = (Number(a.gastosEf) || 0) + (Number(a.gastosTr) || 0);
+          const topTxt = (a.topProductos || []).slice(0, 3).map(p => `${p.nombre} (${p.cantidad})`).join(', ') || '—';
+          const linkHtml = a.urlArchivo ? `<a href="${a.urlArchivo}" target="_blank" class="text-cyan-400 underline">Abrir Sheet</a>` : '';
+          return `
+            <tr class="border-b border-gray-800">
+              <td class="py-2.5 pr-3 font-bold text-white whitespace-nowrap">${a.etiqueta}</td>
+              <td class="py-2.5 pr-3 text-right font-mono text-cyan-400">${fmtMoney(a.totalVendido)}</td>
+              <td class="py-2.5 pr-3 text-right font-mono text-emerald-400">${fmtMoney(a.totalGanancia)}</td>
+              <td class="py-2.5 pr-3 text-right font-mono text-rose-400">${fmtMoney(gastos)}</td>
+              <td class="py-2.5 pr-3 text-right text-gray-300">${a.cantidadVentas}</td>
+              <td class="py-2.5 pr-3 text-gray-300 max-w-xs">${topTxt}</td>
+              <td class="py-2.5 text-right whitespace-nowrap">${linkHtml}</td>
+            </tr>
+          `;
+        }).join('');
+
+        cont.innerHTML = `
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-gray-700 text-gray-400">
+                <th class="py-2 pr-3">Período</th>
+                <th class="py-2 pr-3 text-right">Vendido</th>
+                <th class="py-2 pr-3 text-right">Ganancia</th>
+                <th class="py-2 pr-3 text-right">Gastos</th>
+                <th class="py-2 pr-3 text-right">Ventas</th>
+                <th class="py-2 pr-3">Top 3 Más Vendidos</th>
+                <th class="py-2 text-right">Archivo</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        `;
+      } catch (e) {
+        showToast('Error al comparar años: ' + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '⚖️ Comparar Años';
+      }
+    }
+
+    function imprimirReporteFechas() {
+      const r = state.ultimoReporteFechas;
+      if (!r) return;
+      const totalGastos = (Number(r.gastosEf) || 0) + (Number(r.gastosTr) || 0);
+      const topHtml = (r.topProductos || []).map((p, i) => `
+        <tr><td>${i + 1}</td><td>${p.nombre}</td><td style="text-align:right;font-weight:bold">${p.cantidad}</td></tr>
+      `).join('') || '<tr><td colspan="3">Sin ventas en el período</td></tr>';
+
+      const w = window.open('', '_blank');
+      w.document.write(`
+        <html><head><title>Reporte AV Drinks ${r.desde} a ${r.hasta}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 24px; color: #111; }
+          h1 { margin: 0 0 4px; font-size: 20px; }
+          .sub { color: #555; font-size: 13px; margin-bottom: 18px; }
+          .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 18px; }
+          .kpi { border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+          .kpi small { color: #666; display: block; font-size: 11px; }
+          .kpi strong { font-size: 16px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+          th, td { border-bottom: 1px solid #e5e7eb; padding: 6px 8px; text-align: left; }
+          th { background: #f3f4f6; }
+        </style></head><body>
+        <h1>AV Drinks — Informe por Período (${r.fuenteNombre || 'Año Actual'})</h1>
+        <div class="sub">Desde: <strong>${r.desde}</strong> · Hasta: <strong>${r.hasta}</strong> · Generado: ${new Date().toLocaleString('es-AR')}</div>
+        <div class="grid">
+          <div class="kpi"><small>Total Vendido (${r.cantidadVentas} vtas)</small><strong>${fmtMoney(r.totalVendido)}</strong></div>
+          <div class="kpi"><small>Ganancia Bruta</small><strong>${fmtMoney(r.totalGanancia)}</strong></div>
+          <div class="kpi"><small>Gastos (Ef + Tr)</small><strong>${fmtMoney(totalGastos)}</strong></div>
+          <div class="kpi"><small>Fiado Pendiente</small><strong>${fmtMoney(r.totalFiadoPendiente)}</strong></div>
+        </div>
+        <p style="font-size:13px;">
+          <strong>Efectivo:</strong> ${fmtMoney(r.totalEfectivo)} &nbsp;|&nbsp;
+          <strong>Transferencia:</strong> ${fmtMoney(r.totalTransf)} &nbsp;|&nbsp;
+          <strong>Sucursal 1:</strong> ${fmtMoney(r.suc1Total)} &nbsp;|&nbsp;
+          <strong>Sucursal 2:</strong> ${fmtMoney(r.suc2Total)}
+        </p>
+        <h3>Top Productos / Combos Más Vendidos</h3>
+        <table><thead><tr><th>#</th><th>Producto / Combo</th><th style="text-align:right">Unidades</th></tr></thead><tbody>${topHtml}</tbody></table>
+        <script>window.onload = () => { window.print(); }<\/script>
+        </body></html>
+      `);
+      w.document.close();
+    }
+
+    function renderSaludSheets() {
+      const el = document.getElementById('saludSheetsInfo');
+      const anioInput = document.getElementById('anioArchivarInput');
+      if (anioInput && !anioInput.value) anioInput.value = new Date().getFullYear() - 1;
+      const emailInput = document.getElementById('emailRecordatorioInput');
+
+      if (!el) return;
+      const s = state.saludSheets;
+      if (!s) {
+        el.innerHTML = 'Conectá con Google Sheets para ver el uso actual del libro.';
+        return;
+      }
+      if (emailInput && !emailInput.value && s.emailRecordatorio) {
+        emailInput.value = s.emailRecordatorio;
+      }
+
+      const pct = Number(s.porcentaje || 0);
+      const color = pct >= 80 ? 'bg-rose-500' : (pct >= 50 ? 'bg-amber-500' : 'bg-emerald-500');
+      const estadoTxt = pct >= 80 ? '⚠️ Alto uso — Recomendado archivar pronto' : (pct >= 50 ? '🟡 Uso moderado' : '🟢 Capacidad saludable');
+      const triggerTxt = s.recordatorioActivo
+        ? `<span class="text-emerald-400 font-semibold">✅ Recordatorio por mail ACTIVO (${s.proximoRecordatorio || '01/01 a las 10:00 hs'})</span>`
+        : `<span class="text-amber-400 font-semibold">⏸️ Recordatorio sin activar — ejecutá <code>instalarRecordatorioAnual</code> en Apps Script (avisa cada 1° de enero a las 10:00 hs)</span>`;
+
+      const histHtml = (state.historicosAnuales || []).length > 0
+        ? `<div class="mt-3 pt-2 border-t border-gray-800 flex flex-wrap gap-2 items-center"><span class="text-gray-400">📁 Históricos guardados:</span>${state.historicosAnuales.map(h => `<a href="${h.urlArchivo}" target="_blank" class="px-2 py-0.5 rounded bg-gray-800 hover:bg-gray-700 text-cyan-400 border border-gray-700">${h.anio || h.nombre}</a>`).join('')}</div>`
+        : '';
+
+      el.innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2">
+          <span class="font-bold text-white">${estadoTxt}</span>
+          <span class="text-gray-300 font-mono">${Number(s.totalCeldas || 0).toLocaleString('es-AR')} / ${(s.maxCeldas || 10000000).toLocaleString('es-AR')} celdas (${pct}%)</span>
+        </div>
+        <div class="w-full bg-gray-800 rounded-full h-2.5 overflow-hidden mb-2">
+          <div class="${color} h-2.5 rounded-full" style="width: ${Math.max(2, Math.min(100, pct))}%"></div>
+        </div>
+        <div class="flex flex-wrap gap-4 text-[11px] text-gray-400 mb-2">
+          <span>🧾 Filas en Ventas: <strong class="text-gray-200">${s.ventasFilas || 0}</strong></span>
+          <span>💸 Filas en Gastos: <strong class="text-gray-200">${s.gastosFilas || 0}</strong></span>
+        </div>
+        <div class="text-[11px]">🔔 ${triggerTxt}</div>
+        ${histHtml}
+      `;
+    }
+
+    async function guardarEmailRecordatorioUI() {
+      const email = (document.getElementById('emailRecordatorioInput')?.value || '').trim();
+      if (!email || !email.includes('@')) return showToast('Ingresá un correo válido', true);
+      if (!state.apiUrl) return showToast('Necesitás estar conectado a Google Sheets', true);
+
+      const btn = document.getElementById('btnGuardarEmailRec');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+      try {
+        const res = await postAction('guardarEmailRecordatorio', { email });
+        if (res.status === 'ok') {
+          if (state.saludSheets) state.saludSheets.emailRecordatorio = res.email;
+          showToast('✅ Correo de recordatorio guardado');
+        } else {
+          throw new Error(res.message || 'Error al guardar correo');
+        }
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '✉️ Guardar Correo';
+      }
+    }
+
+    async function ejecutarArchivadoAnualUI() {
+      const anioVal = Number(document.getElementById('anioArchivarInput')?.value) || (new Date().getFullYear() - 1);
+      if (!confirm(`¿Archivar manualmente todos los movimientos del año ${anioVal} y anteriores en un nuevo Google Sheet histórico?\n\nLas ventas fiadas PENDIENTES y las ventas posteriores se conservarán intactas.`)) return;
+      if (!state.apiUrl) return showToast('Necesitás estar conectado a Google Sheets', true);
+
+      const btn = document.getElementById('btnArchivarAnual');
+      btn.disabled = true;
+      btn.textContent = 'Archivando...';
+
+      try {
+        const res = await postAction('ejecutarArchivadoAnual', { anioObjetivo: anioVal });
+        if (res.status === 'ok') {
+          if (res.archivadas > 0) {
+            showToast(`✅ ${res.archivadas} filas archivadas en "${res.nombreArchivo || 'Histórico'}"`);
+            await cargarDatos();
+            renderSaludSheets();
+            poblarFuentesReporte();
+          } else {
+            showToast(res.message || `No hay filas de ${anioVal} o anteriores para archivar.`);
+          }
+        } else {
+          throw new Error(res.message || 'Error al archivar');
+        }
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '📦 Archivar Año Manualmente';
+      }
+    }
+
+    // ==================== SUMAR NUEVO SABOR A COMBO MADRE ====================
+    function calcularCombosParaSabor(prodId, targetMadre) {
+      const prod = state.productos.find(p => String(p.ID) === String(prodId));
+      if (!prod) return { prod: null, crear: [], existentes: 0, baseMadre: '' };
+      _autoFamiliasCache = obtenerFamiliasAutomaticas();
+      const famProd = detectarFamiliaProducto(prod.Nombre);
+      const baseMadre = famProd ? famProd.madre : '';
+      const grupos = obtenerGruposCombosAdmin();
+
+      const familiasElegibles = [];
+      grupos.forEach((items, tituloMadre) => {
+        if (!items || items.length < 1) return;
+        const famSample = detectarFamiliaCombo(items[0].Nombre_Combo);
+        if (!famSample) return;
+        if (targetMadre && targetMadre !== 'TODAS') {
+          if (tituloMadre === targetMadre) {
+            familiasElegibles.push({ tituloMadre, famSample, items });
+          }
+        } else if (baseMadre && normalizarTexto(famSample.baseMadre) === normalizarTexto(baseMadre)) {
+          familiasElegibles.push({ tituloMadre, famSample, items });
+        }
+      });
+
+      const crear = [];
+      let existentes = 0;
+      const nombresExistentes = new Set(state.combos.map(c => normalizarTexto(c.Nombre_Combo)));
+
+      familiasElegibles.forEach(({ tituloMadre, famSample, items }) => {
+        const ref = items[0];
+        let refComps = [];
+        try {
+          refComps = typeof ref.Componentes_JSON === 'string'
+            ? JSON.parse(ref.Componentes_JSON)
+            : (ref.Componentes_JSON || []);
+        } catch (e) { refComps = []; }
+        if (!refComps.length) return;
+
+        // Reemplazar el producto base (índice 0) por el nuevo sabor y mantener el resto (gaseosas/energizantes)
+        const nuevosComps = [{ id: prod.ID, cant: Math.max(1, Number(refComps[0].cant) || 1) }]
+          .concat(refComps.slice(1).map(x => ({ id: x.id, cant: Math.max(1, Number(x.cant) || 1) })));
+
+        const nombreNuevo = `${prod.Nombre.trim()} + ${famSample.resto}`;
+        const yaExiste = nombresExistentes.has(normalizarTexto(nombreNuevo)) || items.some(it => {
+          try {
+            const c = typeof it.Componentes_JSON === 'string' ? JSON.parse(it.Componentes_JSON) : (it.Componentes_JSON || []);
+            return c[0] && String(c[0].id) === String(prod.ID);
+          } catch (e) { return false; }
+        });
+
+        if (yaExiste) {
+          existentes++;
+        } else {
+          crear.push({
+            tituloMadre,
+            nombre: nombreNuevo,
+            precio: Number(ref.Precio_Venta) || 0,
+            componentes: nuevosComps
+          });
+        }
+      });
+
+      return { prod, crear, existentes, baseMadre };
+    }
+
+    function poblarTargetsSaborMadre(prod) {
+      const targetSel = document.getElementById('saborMadreTargetSelect');
+      if (!targetSel) return;
+      _autoFamiliasCache = obtenerFamiliasAutomaticas();
+      const famProd = prod ? detectarFamiliaProducto(prod.Nombre) : null;
+      const baseMadre = famProd ? famProd.madre : '';
+      const grupos = obtenerGruposCombosAdmin();
+
+      const matching = [];
+      const others = [];
+      grupos.forEach((items, tituloMadre) => {
+        const famSample = items[0] ? detectarFamiliaCombo(items[0].Nombre_Combo) : null;
+        if (famSample && baseMadre && normalizarTexto(famSample.baseMadre) === normalizarTexto(baseMadre)) {
+          matching.push({ tituloMadre, count: items.length });
+        } else if (items.length >= 2) {
+          others.push({ tituloMadre, count: items.length });
+        }
+      });
+
+      const prev = targetSel.value;
+      let opts = '';
+      if (matching.length > 0) {
+        opts += `<option value="TODAS">✨ Todas las de ${escapeHtml(baseMadre)} (${matching.length} combos madre)</option>`;
+        matching.forEach(m => {
+          opts += `<option value="${escapeHtml(m.tituloMadre)}">${escapeHtml(m.tituloMadre)} (${m.count} sabores)</option>`;
+        });
+      } else {
+        opts += '<option value="">Elegí a qué combo madre sumarlo...</option>';
+      }
+      others.forEach(m => {
+        opts += `<option value="${escapeHtml(m.tituloMadre)}">${escapeHtml(m.tituloMadre)} (${m.count} sabores)</option>`;
+      });
+
+      targetSel.innerHTML = opts;
+      if (prev && [...targetSel.options].some(o => o.value === prev)) targetSel.value = prev;
+    }
+
+    let _lastSaborProdId = null;
+    function actualizarPreviewSaborMadre() {
+      const prodSel = document.getElementById('saborMadreProdSelect');
+      const targetSel = document.getElementById('saborMadreTargetSelect');
+      const preview = document.getElementById('saborMadrePreview');
+      const btn = document.getElementById('btnSumarSaborMadre');
+      if (!prodSel || !targetSel || !preview || !btn) return;
+
+      const prod = state.productos.find(p => String(p.ID) === String(prodSel.value));
+      if (_lastSaborProdId !== prodSel.value) {
+        _lastSaborProdId = prodSel.value;
+        poblarTargetsSaborMadre(prod);
+      }
+
+      const targetVal = targetSel.value;
+      if (!prod || !targetVal) {
+        preview.innerHTML = 'Este producto no coincide con ninguna marca con combos todavía. Elegí un combo madre manualmente arriba.';
+        btn.disabled = true;
+        return;
+      }
+
+      const { crear, existentes } = calcularCombosParaSabor(prod.ID, targetVal);
+      if (crear.length === 0) {
+        preview.innerHTML = existentes > 0
+          ? `<span class="text-emerald-400">✅ <strong>${escapeHtml(prod.Nombre)}</strong> ya está cargado en los ${existentes} combo(s) madre seleccionados.</span>`
+          : 'No hay combinaciones para crear en esta selección.';
+        btn.disabled = true;
+        return;
+      }
+
+      btn.disabled = false;
+      preview.innerHTML = `Se van a crear <strong>${crear.length}</strong> combo(s) dentro de su combo madre` +
+        (existentes > 0 ? ` (${existentes} ya existían)` : '') +
+        ':<br>' +
+        crear.map(c => `• <strong>${escapeHtml(c.nombre)}</strong> ($${c.precio.toLocaleString('es-AR')})`).join('<br>');
+    }
+
+    async function sumarSaborAComboMadre() {
+      const prodId = document.getElementById('saborMadreProdSelect')?.value;
+      const targetVal = document.getElementById('saborMadreTargetSelect')?.value;
+      if (!prodId || !targetVal) return;
+
+      const { prod, crear } = calcularCombosParaSabor(prodId, targetVal);
+      if (!crear.length) return showToast('Ese sabor ya está en todos los combos seleccionados');
+
+      const btn = document.getElementById('btnSumarSaborMadre');
+      btn.disabled = true;
+      btn.textContent = `Creando ${crear.length} combo(s)...`;
+
+      let okCount = 0;
+      try {
+        for (const c of crear) {
+          const res = await postAction('crearCombo', {
+            nombre: c.nombre,
+            precio: c.precio,
+            componentes: c.componentes
+          });
+          if (res.status === 'ok') okCount++;
+        }
+        showToast(`✅ ${okCount} combo(s) de ${prod.Nombre} sumados al combo madre`);
+        await cargarDatos();
+        actualizarPreviewSaborMadre();
+      } catch (e) {
+        showToast('Error al sumar sabor: ' + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '+ Agregar Sabor al Combo Madre';
+      }
+    }
+
+
+    // ==================== AUTO-DETECCIÓN DE SABOR NUEVO AL CREAR PRODUCTO ====================
+    function calcularCombosParaProductoVirtual(prodObj) {
+      if (!prodObj || !prodObj.Nombre) return { baseMadre: '', variante: '', crear: [], existentes: 0 };
+      _autoFamiliasCache = obtenerFamiliasAutomaticas();
+      const famProd = detectarFamiliaProducto(prodObj.Nombre);
+      if (!famProd) return { baseMadre: '', variante: '', crear: [], existentes: 0 };
+
+      const baseMadre = famProd.madre;
+      const grupos = obtenerGruposCombosAdmin();
+      const nombresExistentes = new Set(state.combos.map(c => normalizarTexto(c.Nombre_Combo)));
+      const crear = [];
+      let existentes = 0;
+
+      grupos.forEach((items, tituloMadre) => {
+        if (!items || items.length < 1) return;
+        const famSample = detectarFamiliaCombo(items[0].Nombre_Combo);
+        if (!famSample) return;
+        if (normalizarTexto(famSample.baseMadre) !== normalizarTexto(baseMadre)) return;
+
+        const ref = items[0];
+        let refComps = [];
+        try {
+          refComps = typeof ref.Componentes_JSON === 'string'
+            ? JSON.parse(ref.Componentes_JSON)
+            : (ref.Componentes_JSON || []);
+        } catch (e) { refComps = []; }
+        if (!refComps.length) return;
+
+        const nuevosComps = [{ id: prodObj.ID || 'TEMP', cant: Math.max(1, Number(refComps[0].cant) || 1) }]
+          .concat(refComps.slice(1).map(x => ({ id: x.id, cant: Math.max(1, Number(x.cant) || 1) })));
+
+        const nombreNuevo = `${prodObj.Nombre.trim()} + ${famSample.resto}`;
+        if (nombresExistentes.has(normalizarTexto(nombreNuevo))) {
+          existentes++;
+        } else {
+          crear.push({
+            tituloMadre,
+            nombre: nombreNuevo,
+            precio: Number(ref.Precio_Venta) || 0,
+            componentes: nuevosComps
+          });
+        }
+      });
+
+      return { baseMadre, variante: famProd.variante, crear, existentes };
+    }
+
+    function actualizarPreviewAutoFamilia() {
+      const input = document.getElementById('newProdNombre');
+      const box = document.getElementById('newProdFamiliaPreview');
+      const wrap = document.getElementById('newProdAutoCombosWrap');
+      if (!input || !box || !wrap) return;
+
+      const nombre = input.value.trim();
+      if (!nombre) {
+        box.classList.add('hidden');
+        wrap.classList.add('hidden');
+        wrap.classList.remove('flex');
+        return;
+      }
+
+      const { baseMadre, variante, crear } = calcularCombosParaProductoVirtual({ ID: 'NEW', Nombre: nombre });
+      if (!baseMadre) {
+        box.classList.add('hidden');
+        wrap.classList.add('hidden');
+        wrap.classList.remove('flex');
+        return;
+      }
+
+      box.classList.remove('hidden');
+      if (crear.length > 0) {
+        wrap.classList.remove('hidden');
+        wrap.classList.add('flex');
+        box.innerHTML = `✨ Detectado como variante <strong>${escapeHtml(variante)}</strong> del producto madre <strong>${escapeHtml(baseMadre)}</strong>.<br>` +
+          `Al guardar, se creará automáticamente en <strong>${crear.length} combo(s) madre</strong>:<br>` +
+          crear.map(c => `• ${escapeHtml(c.nombre)} ($${c.precio.toLocaleString('es-AR')})`).join('<br>');
+      } else {
+        wrap.classList.add('hidden');
+        wrap.classList.remove('flex');
+        box.innerHTML = `✨ Detectado como variante <strong>${escapeHtml(variante)}</strong> del producto madre <strong>${escapeHtml(baseMadre)}</strong>. (No hay combos madre nuevos para crear).`;
+      }
+    }
+
   </script>
 </body>
 </html>
