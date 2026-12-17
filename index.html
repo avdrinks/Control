@@ -1384,8 +1384,14 @@
     ];
 
     const PALABRAS_IGNORAR_MADRE = new Set([
-      'lata', 'laton', 'agua', 'botella', 'caja', 'pack', 'combo', 'promo', 'bolsa', 'hielo'
+      'lata', 'laton', 'agua', 'botella', 'caja', 'pack', 'combo', 'promo', 'bolsa', 'hielo',
+      'coca', 'seven', 'sprite', 'pepsi', 'fanta', 'speed', 'monster', 'cepita', 'marlboro', 'philip', 'fernet', 'espumante', 'chacabuco', 'santa'
     ]);
+
+    function extraerTamanoProducto(nombre) {
+      const m = normalizarTexto(nombre).match(/\b(\d+(?:[.,]\d+)?\s*(?:ml|cc|l|lt|lts|kg|gr|g|x\d+))\b/i);
+      return m ? m[1].replace(/\s+/g, '').replace(',', '.') : '';
+    }
 
     function capitalizarTitulo(txt) {
       return String(txt || '').replace(/\b\w/g, l => l.toUpperCase());
@@ -2484,17 +2490,21 @@
               costo,
               aComprar,
               subtotalCosto: aComprar * costo,
-              detalleSabores: ''
+              detalleSabores: '',
+              faltanSabores: ''
             });
           }
           return;
         }
 
-        const key = 'MADRE:' + normalizarTexto(fam.madre);
+        const tam = extraerTamanoProducto(p.Nombre);
+        const key = 'MADRE:' + normalizarTexto(fam.madre) + (tam ? '|' + tam : '');
+        const tituloGrupo = tam ? `${fam.madre} ${tam}` : fam.madre;
+
         if (!grupos.has(key)) {
           grupos.set(key, {
             id: key,
-            madre: fam.madre,
+            madre: tituloGrupo,
             stock: 0,
             min: 0,
             vendido: 0,
@@ -2507,18 +2517,13 @@
         g.min += min;
         g.vendido += vendido;
         if (costo > 0) g.costosPos.push(costo);
-        g.sabores.push({ variante: fam.variante, stock, min, vendido });
+        g.sabores.push({ prodId: p.ID, prodNombre: p.Nombre, variante: fam.variante, stock, min, vendido });
       });
 
       const agrupados = [];
       grupos.forEach(g => {
         if (g.sabores.length < 2) {
           const s = g.sabores[0];
-          const prod = state.productos.find(p => {
-            const f = detectarFamiliaProducto(p.Nombre);
-            return f && normalizarTexto(f.madre) === normalizarTexto(g.madre);
-          });
-          if (!prod) return;
           let calc = 0;
           if (modo === 'objetivo' || modo === '1') calc = Math.max(0, g.min - g.stock);
           else if (modo === '2') calc = Math.max(0, g.min * 2 - g.stock);
@@ -2526,18 +2531,19 @@
           else if (modo === 'vendido') calc = g.vendido;
           if (calc > 0 || (modo === 'objetivo' && g.vendido > 0)) {
             const costo = g.costosPos.length ? Math.round(g.costosPos.reduce((a, b) => a + b, 0) / g.costosPos.length) : 0;
-            const customVal = state.cantidadesCompraCustom[prod.ID];
+            const customVal = state.cantidadesCompraCustom[s.prodId];
             const aComprar = customVal !== undefined ? Math.max(0, Number(customVal)) : calc;
             agrupados.push({
-              id: prod.ID,
-              nombre: prod.Nombre,
+              id: s.prodId,
+              nombre: s.prodNombre,
               stock: g.stock,
               min: g.min,
               vendido: (modo === 'vendido' || modo === 'objetivo') ? g.vendido : null,
               costo,
               aComprar,
               subtotalCosto: aComprar * costo,
-              detalleSabores: ''
+              detalleSabores: '',
+              faltanSabores: ''
             });
           }
           return;
@@ -2553,11 +2559,20 @@
           const costo = g.costosPos.length ? Math.round(g.costosPos.reduce((a, b) => a + b, 0) / g.costosPos.length) : 0;
           const customVal = state.cantidadesCompraCustom[g.id];
           const aComprar = customVal !== undefined ? Math.max(0, Number(customVal)) : calc;
+
+          const faltantes = g.sabores
+            .map(s => ({ variante: s.variante, falta: Math.max(0, s.min - s.stock), vendido: s.vendido }))
+            .filter(x => modo === 'vendido' ? x.vendido > 0 : x.falta > 0);
+          const faltanTxt = faltantes
+            .map(x => modo === 'vendido' ? `${x.variante} x${x.vendido}` : `${x.variante} x${x.falta}`)
+            .join(', ');
+
           const det = g.sabores
             .filter(s => s.stock > 0 || s.min > 0 || s.vendido > 0)
             .map(s => `${s.variante}: ${s.stock}`)
-            .slice(0, 8)
+            .slice(0, 10)
             .join(', ');
+
           agrupados.push({
             id: g.id,
             nombre: `${g.madre} (surtido)`,
@@ -2567,7 +2582,8 @@
             costo,
             aComprar,
             subtotalCosto: aComprar * costo,
-            detalleSabores: det
+            detalleSabores: det,
+            faltanSabores: faltanTxt
           });
         }
       });
@@ -2615,6 +2631,7 @@
                 <td class="py-2.5 font-medium">
                   <span class="text-amber-300 font-bold">Comprar ${i.aComprar}</span> ${escapeHtml(i.nombre)}
                   ${i.stock <= 0 ? '<span class="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-rose-950 text-rose-400 font-bold">SIN STOCK</span>' : ''}
+                  ${i.faltanSabores ? `<div class="text-[10px] text-emerald-400 mt-0.5">Ideal reponer: ${escapeHtml(i.faltanSabores)}</div>` : ''}
                   ${i.detalleSabores ? `<div class="text-[10px] text-gray-500 mt-0.5">Stock por sabor: ${escapeHtml(i.detalleSabores)}</div>` : ''}
                 </td>
                 <td class="text-cyan-400 font-semibold">${i.vendido !== null ? i.vendido : '-'}</td>
@@ -2643,7 +2660,7 @@
       const totalCosto = items.reduce((acc, i) => acc + i.subtotalCosto, 0);
       const lineas = [
         `📦 *LISTA DE COMPRAS / REPOSICIÓN* (${fecha})`,
-        ...items.map(i => `• Comprar ${i.aComprar}x ${i.nombre}`),
+        ...items.map(i => `• Comprar ${i.aComprar}x ${i.nombre}${i.faltanSabores ? ` (ideal: ${i.faltanSabores})` : ''}`),
         `💰 Costo estimado: $${totalCosto.toLocaleString('es-AR')}`
       ];
 
@@ -2664,7 +2681,7 @@
         <table>
           <thead><tr><th>Orden de Compra</th><th class="num">Stock</th><th class="num">Mínimo</th><th class="num">A Comprar</th><th class="num">Costo Est.</th></tr></thead>
           <tbody>
-            ${items.map(i => `<tr><td><strong>Comprar ${i.aComprar}</strong> × ${escapeHtml(i.nombre)}</td><td class="num">${i.stock}</td><td class="num">${i.min}</td><td class="num"><strong>${i.aComprar}</strong></td><td class="num">$${i.subtotalCosto.toLocaleString('es-AR')}</td></tr>`).join('')}
+            ${items.map(i => `<tr><td><strong>Comprar ${i.aComprar}</strong> × ${escapeHtml(i.nombre)}${i.faltanSabores ? `<br><small style="color:#555">Ideal: ${escapeHtml(i.faltanSabores)}</small>` : ''}</td><td class="num">${i.stock}</td><td class="num">${i.min}</td><td class="num"><strong>${i.aComprar}</strong></td><td class="num">$${i.subtotalCosto.toLocaleString('es-AR')}</td></tr>`).join('')}
           </tbody>
         </table>
         <div class="total">Inversión Estimada: $${totalCosto.toLocaleString('es-AR')}</div>
