@@ -513,29 +513,49 @@
         <div id="listaReposicionContenedor" class="overflow-x-auto"></div>
       </div>
 
-      <div class="card rounded-xl p-4 overflow-x-auto">
-        <div class="flex justify-between items-center mb-3">
-          <h3 class="font-bold text-sm">Estado del Inventario</h3>
-          <label class="text-xs flex items-center gap-1.5 text-amber-400 cursor-pointer">
-            <input type="checkbox" id="soloBajoStock" onchange="renderTablaStock()"> Ver solo stock bajo
+      <div class="card rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-base text-white">Estado del Inventario</h3>
+            <div id="resumenInventarioBadges" class="flex flex-wrap gap-2 mt-1.5 text-[11px]"></div>
+          </div>
+          <label class="text-xs flex items-center gap-2 text-amber-300 bg-amber-950/40 border border-amber-800/50 rounded-lg px-3 py-2 cursor-pointer select-none w-fit">
+            <input type="checkbox" id="soloBajoStock" onchange="renderTablaStock()" class="accent-amber-400">
+            <span>Ver solo stock bajo / sin stock</span>
           </label>
         </div>
-        <table class="w-full min-w-[520px] text-left text-xs">
-          <thead class="border-b border-gray-800 text-gray-400">
-            <tr>
-              <th class="py-2">Producto</th>
-              <th>Categoría</th>
-              <th>Costo</th>
-              <th>Precio</th>
-              <th>Suc 1</th>
-              <th>Suc 2</th>
-              <th>Total</th>
-              <th>Mínimo</th>
-              <th>Estado</th>
-            </tr>
-          </thead>
-          <tbody id="tablaStockBody" class="divide-y divide-gray-800/60"></tbody>
-        </table>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input type="text" id="buscarInventario" oninput="renderTablaStock()" placeholder="🔍 Buscar producto o sabor..."
+            class="sm:col-span-2 w-full min-w-0 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400">
+          <select id="filtroCatInventario" onchange="renderTablaStock()"
+            class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-cyan-400">
+            <option value="">Todas las categorías</option>
+          </select>
+        </div>
+
+        <!-- Vista móvil: tarjetas legibles sin scroll horizontal -->
+        <div id="listaStockMobile" class="md:hidden flex flex-col gap-2.5"></div>
+
+        <!-- Vista PC: tabla amplia y legible -->
+        <div class="hidden md:block overflow-x-auto max-h-[65vh] overflow-y-auto rounded-lg border border-gray-800">
+          <table class="w-full text-left text-sm border-collapse">
+            <thead class="bg-gray-900 sticky top-0 z-10 border-b border-gray-700 text-gray-300 text-xs uppercase tracking-wide">
+              <tr>
+                <th class="py-3 px-4">Producto</th>
+                <th class="py-3 px-3">Categoría</th>
+                <th class="py-3 px-3 text-right">Costo</th>
+                <th class="py-3 px-3 text-right">Precio</th>
+                <th class="py-3 px-3 text-center text-cyan-300">Suc 1</th>
+                <th class="py-3 px-3 text-center text-purple-300">Suc 2</th>
+                <th class="py-3 px-3 text-center">Total</th>
+                <th class="py-3 px-3 text-center">Mínimo</th>
+                <th class="py-3 px-4 text-center">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="tablaStockBody" class="divide-y divide-gray-800/70"></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -2689,37 +2709,124 @@
     }
 
     function renderTablaStock() {
-      const soloBajo = document.getElementById('soloBajoStock').checked;
+      const soloBajo = document.getElementById('soloBajoStock')?.checked;
+      const q = normalizarTexto(document.getElementById('buscarInventario')?.value || '');
+      const catSel = document.getElementById('filtroCatInventario');
+      const catFiltro = catSel ? catSel.value : '';
+
+      // Poblar categorías sin perder selección
+      if (catSel) {
+        const cats = [...new Set(state.productos.map(p => String(p.Categoria || '').trim()).filter(Boolean))].sort();
+        const prev = catSel.value;
+        catSel.innerHTML = '<option value="">Todas las categorías</option>' +
+          cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        if (prev && cats.includes(prev)) catSel.value = prev;
+      }
+
+      let cntOk = 0, cntRep = 0, cntSin = 0;
+      const evaluados = state.productos.map(p => {
+        const s1 = Number(p.Stock_Actual) || 0;
+        const s2 = Number(p.Stock_Suc2) || 0;
+        const stock = s1 + s2;
+        const min = Number(p.Stock_Minimo) || 0;
+        let estado = 'OK';
+        let badgeClass = 'bg-emerald-950/90 text-emerald-300 border border-emerald-800/70';
+        if (stock <= 0) {
+          estado = 'SIN STOCK';
+          badgeClass = 'bg-rose-950/90 text-rose-300 border border-rose-800/70';
+          cntSin++;
+        } else if (stock < min) {
+          estado = 'REPONER';
+          badgeClass = 'bg-amber-950/90 text-amber-300 border border-amber-700/70';
+          cntRep++;
+        } else {
+          cntOk++;
+        }
+        return { p, s1, s2, stock, min, estado, badgeClass };
+      });
+
+      const resEl = document.getElementById('resumenInventarioBadges');
+      if (resEl) {
+        resEl.innerHTML = `
+          <span class="px-2 py-0.5 rounded bg-gray-800 text-gray-200 border border-gray-700">${evaluados.length} productos</span>
+          <span class="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-300 border border-emerald-800/60">✅ ${cntOk} OK</span>
+          <span class="px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/60">⚠️ ${cntRep} Reponer</span>
+          <span class="px-2 py-0.5 rounded bg-rose-950/80 text-rose-300 border border-rose-800/60">⛔ ${cntSin} Sin stock</span>
+        `;
+      }
+
+      const filtrados = evaluados.filter(({ p, stock, min }) => {
+        if (soloBajo && !(stock <= 0 || stock < min)) return false;
+        if (catFiltro && String(p.Categoria || '').trim() !== catFiltro) return false;
+        if (q && !normalizarTexto(p.Nombre).includes(q) && !normalizarTexto(p.Categoria).includes(q)) return false;
+        return true;
+      });
+
       const body = document.getElementById('tablaStockBody');
-      body.innerHTML = state.productos
-        .filter(p => !soloBajo || ((Number(p.Stock_Actual) || 0) + (Number(p.Stock_Suc2) || 0)) <= (Number(p.Stock_Minimo) || 0))
-        .map(p => {
-          const s1 = Number(p.Stock_Actual) || 0;
-          const s2 = Number(p.Stock_Suc2) || 0;
-          const stock = s1 + s2;
-          const min = Number(p.Stock_Minimo) || 0;
-          let badgeClass = 'bg-emerald-950 text-emerald-400';
-          let badgeText = 'OK';
-          if (stock <= 0) {
-            badgeClass = 'bg-rose-950 text-rose-400';
-            badgeText = 'SIN STOCK';
-          } else if (stock <= min) {
-            badgeClass = 'bg-amber-950 text-amber-400';
-            badgeText = 'REPONER';
-          }
-          return `
-            <tr>
-              <td class="py-2.5 font-medium">${escapeHtml(p.Nombre)}</td>
-              <td class="text-gray-400">${escapeHtml(p.Categoria)}</td>
-              <td>$${Number(p.Costo).toLocaleString('es-AR')}</td>
-              <td class="text-emerald-400">$${Number(p.Precio_Venta).toLocaleString('es-AR')}</td>
-              <td class="font-bold text-cyan-300">${s1}</td>
-              <td class="font-bold text-purple-300">${s2}</td>
-              <td class="font-bold">${stock}</td>
-              <td class="text-gray-400">${min}</td>
-              <td><span class="px-2 py-0.5 rounded text-[10px] font-bold ${badgeClass}">${badgeText}</span></td>
-            </tr>`;
-        }).join('');
+      if (body) {
+        if (!filtrados.length) {
+          body.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-gray-500">No se encontraron productos con ese filtro.</td></tr>';
+        } else {
+          body.innerHTML = filtrados.map(({ p, s1, s2, stock, min, estado, badgeClass }) => {
+            const falta = min > stock ? min - stock : 0;
+            return `
+              <tr class="hover:bg-gray-800/40 transition">
+                <td class="py-3 px-4 font-semibold text-white">
+                  ${escapeHtml(p.Nombre)}
+                  ${falta > 0 ? `<span class="ml-2 text-[11px] font-bold text-amber-400">(Faltan ${falta})</span>` : ''}
+                </td>
+                <td class="py-3 px-3 text-gray-400 text-xs">${escapeHtml(p.Categoria)}</td>
+                <td class="py-3 px-3 text-right font-mono text-gray-300">$${Number(p.Costo).toLocaleString('es-AR')}</td>
+                <td class="py-3 px-3 text-right font-mono font-semibold text-emerald-400">$${Number(p.Precio_Venta).toLocaleString('es-AR')}</td>
+                <td class="py-3 px-3 text-center font-bold text-cyan-300">${s1}</td>
+                <td class="py-3 px-3 text-center font-bold text-purple-300">${s2}</td>
+                <td class="py-3 px-3 text-center font-extrabold text-white text-base">${stock}</td>
+                <td class="py-3 px-3 text-center font-mono text-gray-300">${min}</td>
+                <td class="py-3 px-4 text-center"><span class="px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap ${badgeClass}">${estado}</span></td>
+              </tr>`;
+          }).join('');
+        }
+      }
+
+      const mob = document.getElementById('listaStockMobile');
+      if (mob) {
+        if (!filtrados.length) {
+          mob.innerHTML = '<p class="text-center text-gray-500 text-sm py-6">No se encontraron productos con ese filtro.</p>';
+        } else {
+          mob.innerHTML = filtrados.map(({ p, s1, s2, stock, min, estado, badgeClass }) => {
+            const falta = min > stock ? min - stock : 0;
+            return `
+              <div class="bg-gray-900/90 border border-gray-800 rounded-xl p-3.5 flex flex-col gap-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <h4 class="font-bold text-sm text-white leading-snug">${escapeHtml(p.Nombre)}</h4>
+                    <p class="text-xs text-gray-400 mt-0.5">${escapeHtml(p.Categoria)} · Costo <span class="text-gray-200 font-mono">$${Number(p.Costo).toLocaleString('es-AR')}</span> · Venta <span class="text-emerald-400 font-mono font-semibold">$${Number(p.Precio_Venta).toLocaleString('es-AR')}</span></p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-bold shrink-0 ${badgeClass}">${estado}</span>
+                </div>
+                <div class="grid grid-cols-4 gap-1.5 text-center">
+                  <div class="bg-gray-950/80 border border-gray-800 rounded-lg py-1.5">
+                    <span class="block text-[10px] text-gray-400">Suc 1</span>
+                    <strong class="text-sm text-cyan-300">${s1}</strong>
+                  </div>
+                  <div class="bg-gray-950/80 border border-gray-800 rounded-lg py-1.5">
+                    <span class="block text-[10px] text-gray-400">Suc 2</span>
+                    <strong class="text-sm text-purple-300">${s2}</strong>
+                  </div>
+                  <div class="bg-gray-950/80 border border-gray-800 rounded-lg py-1.5">
+                    <span class="block text-[10px] text-gray-400">Total</span>
+                    <strong class="text-sm text-white">${stock}</strong>
+                  </div>
+                  <div class="bg-gray-950/80 border border-gray-800 rounded-lg py-1.5">
+                    <span class="block text-[10px] text-gray-400">Mín</span>
+                    <strong class="text-sm ${falta > 0 ? 'text-amber-400' : 'text-gray-300'}">${min}</strong>
+                  </div>
+                </div>
+                ${falta > 0 ? `<div class="text-[11px] font-semibold text-amber-400">⚠️ Faltan ${falta} para llegar al mínimo</div>` : ''}
+              </div>`;
+          }).join('');
+        }
+      }
     }
 
     // ==================== COMPRA CONJUNTA Y TRASLADOS ====================
@@ -2865,7 +2972,8 @@
 
       const ahora = new Date();
       const inicioHoy = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate(), 0, 0, 0);
-      const corte = cierreDate || inicioHoy;
+      // Si no hay cierres previos y está activo "solo turno actual", tomar TODAS las ventas sin cerrar (no cortar a medianoche)
+      const corte = soloTurno ? (cierreDate || new Date(0)) : inicioHoy;
 
       const ventasPeriodo = state.ventas.filter(v => {
         if (String(v.Estado_Pago || 'PAGADO').toUpperCase() !== 'PAGADO') return false;
@@ -2885,7 +2993,7 @@
       if (state.ultimoCierre && state.ultimoCierre.Fecha_Hora) {
         infoEl.textContent = `Último cierre registrado: ${state.ultimoCierre.Fecha_Hora} (${state.ultimoCierre.Turno_Cajero || 'General'})`;
       } else {
-        infoEl.textContent = 'Sin cierres previos registrados; calculando movimientos del día de hoy.';
+        infoEl.textContent = document.getElementById('soloTurnoActual').checked ? 'Sin cierres previos; mostrando TODAS las ventas y gastos sin cerrar (incluye días anteriores).' : 'Mostrando únicamente movimientos de hoy.';
       }
 
       const { ventasPeriodo, gastosPeriodo } = obtenerMovimientosPeriodo();
