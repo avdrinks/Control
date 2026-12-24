@@ -138,6 +138,7 @@
     <button onclick="switchTab('stock')" id="tab-stock" class="tab-btn admin-only py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">📦 Inventario y Compras</button>
     <button onclick="switchTab('caja')" id="tab-caja" class="tab-btn py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">💰 Cierre de Caja</button>
     <button onclick="switchTab('reportes')" id="tab-reportes" class="tab-btn admin-only py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">📊 Reportes por Fecha</button>
+    <button onclick="switchTab('web')" id="tab-web" class="tab-btn admin-only py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">🌐 Web / Tienda</button>
     <button onclick="switchTab('config')" id="tab-config" class="tab-btn admin-only py-3 px-4 text-sm font-semibold border-b-2 border-transparent text-gray-400 hover:text-white whitespace-nowrap">⚙️ Config y Usuarios</button>
   </nav>
 
@@ -201,6 +202,7 @@
                 <option value="Transferencia">Transferencia / MP</option>
                 <option value="Mixto">Pago Mixto</option>
                 <option value="Fiado">Fiado / Pendiente</option>
+                <option value="Consumo Propio">Consumo Propio (Sin cobrar)</option>
               </select>
             </div>
           </div>
@@ -666,6 +668,15 @@
           <div id="listaFiadosPendientes" class="flex flex-col gap-2 text-xs max-h-60 overflow-y-auto"></div>
         </div>
 
+        <!-- Ventas Registradas del Período (solo Admin: ver y borrar) -->
+        <div id="cardVentasPeriodoAdmin" class="card rounded-xl p-5 min-w-0 admin-only">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <h3 class="font-bold text-sm text-rose-300">🧾 Ventas del Período (Solo Admin)</h3>
+            <span id="contadorVentasPeriodoBadge" class="text-xs font-bold px-2.5 py-1 rounded bg-gray-800 text-gray-300">0 ventas</span>
+          </div>
+          <div id="listaVentasPeriodoAdmin" class="flex flex-col gap-2 text-xs max-h-64 overflow-y-auto"></div>
+        </div>
+
         <!-- Historial de Informes Guardados -->
         <div class="card rounded-xl p-5 min-w-0">
           <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
@@ -779,6 +790,60 @@
               <p class="text-gray-500">Consultá un rango de fechas para ver el ranking.</p>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB WEB / TIENDA (SOLO ADMIN) ==================== -->
+    <section id="view-web" class="hidden flex-col gap-5 max-w-5xl mx-auto">
+      <div class="card rounded-xl p-5 flex flex-col gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="font-bold text-lg text-cyan-400">🌐 Panel Web / Tienda Online</h2>
+            <p class="text-xs text-gray-400">Conectado a <strong>PANEL PÁGINA WEB</strong>. Sincronizá precios, stock y sabores disponibles, prendé/apagá productos y subí fotos directo a Google Drive.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="sincronizarTodoConWeb()" id="btnSyncWeb" class="btn-primary px-4 py-2 rounded-lg text-xs font-bold text-white disabled:opacity-50">
+              🔄 Sincronizar Precios, Stock y Sabores
+            </button>
+            <button type="button" onclick="cargarCatalogoWebUI()" id="btnReloadWeb" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-2 rounded-lg text-xs font-bold text-gray-200">
+              ↻ Recargar lista
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs bg-gray-900/60 border border-gray-800 rounded-lg p-3">
+          <input type="text" id="webNewNombre" placeholder="Nuevo producto/combo web (ej: Skyy mango)" class="sm:col-span-2 min-w-0 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+          <input type="number" id="webNewPrecio" min="0" placeholder="Precio ($)" class="min-w-0 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+          <select id="webNewCat" class="min-w-0 bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-white">
+            <option value="lo mas vendido">lo mas vendido</option>
+            <option value="fernet">fernet</option>
+            <option value="vodka">vodka</option>
+            <option value="gin">gin</option>
+            <option value="aperitivos">aperitivos</option>
+            <option value="vinos y espumantes">vinos y espumantes</option>
+            <option value="cervezas">cervezas</option>
+            <option value="energizantes">energizantes</option>
+            <option value="sin alcohol">sin alcohol</option>
+            <option value="snacks y chocolates">snacks y chocolates</option>
+            <option value="cigarros">cigarros</option>
+          </select>
+          <button type="button" onclick="publicarNuevoItemWebUI()" id="btnPublicarWeb" class="sm:col-span-4 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 py-2 rounded-lg font-bold text-white">
+            + Publicar Producto / Combo en la Web
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input type="text" id="buscarWebAdmin" oninput="renderCatalogoWebUI()" placeholder="🔍 Buscar producto en la web..."
+            class="sm:col-span-2 w-full min-w-0 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
+          <select id="filtroCatWebAdmin" onchange="renderCatalogoWebUI()"
+            class="w-full min-w-0 bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white">
+            <option value="">Todas las categorías</option>
+          </select>
+        </div>
+
+        <div id="listaWebAdmin" class="flex flex-col gap-2.5 max-h-[65vh] overflow-y-auto pr-1 text-xs">
+          <p class="text-gray-400 text-center py-6">Tocá ↻ Recargar lista para traer tu catálogo de la web.</p>
         </div>
       </div>
     </section>
@@ -897,7 +962,7 @@
     ];
 
     let state = {
-      apiUrl: localStorage.getItem('pos_api_url_madre_v3') || 'https://script.google.com/macros/s/AKfycbw-AChl0toBsP_zthOEf1D-YcLuZp3m52Wo6-wrLOgHOXLSuVIj1vYeT1wZm6nHlobnzQ/exec',
+      apiUrl: localStorage.getItem('pos_api_url_madre_v6') || 'https://script.google.com/macros/s/AKfycbwgeq0_Pl-Cck2N4SP-BxwQhFNzZG4t5bxNwPlUSwznq7hFuaDPzBl8JpgxfcDU9rz_Cg/exec',
       usuarioActivo: JSON.parse(sessionStorage.getItem('pos_usuario_activo') || 'null'),
       productos: [],
       combos: [],
@@ -918,6 +983,7 @@
       informeActualModal: null,
       saludSheets: null,
       historicosAnuales: [],
+      webItems: [],
       ultimoReporteFechas: null,
       cantidadesCompraCustom: JSON.parse(localStorage.getItem('pos_compras_custom') || '{}'),
       excluidosCompra: JSON.parse(localStorage.getItem('pos_compras_excluidos') || '{}')
@@ -998,7 +1064,7 @@
     async function guardarConfigDesdeLogin() {
       state.apiUrl = limpiarApiUrl(document.getElementById('loginApiUrlInput').value);
       document.getElementById('apiUrlInput').value = state.apiUrl;
-      localStorage.setItem('pos_api_url_madre_v3', state.apiUrl);
+      localStorage.setItem('pos_api_url_madre_v6', state.apiUrl);
       showToast('URL guardada. Sincronizando...');
       await cargarDatos();
       aplicarEstadoSesion();
@@ -1047,7 +1113,7 @@
       });
       const target = document.getElementById('view-' + tab);
       target.classList.remove('hidden');
-      target.classList.add((tab === 'stock' || tab === 'reportes') ? 'flex' : 'grid');
+      target.classList.add((tab === 'stock' || tab === 'reportes' || tab === 'web') ? 'flex' : 'grid');
 
       document.querySelectorAll('.tab-btn').forEach(b => {
         b.classList.remove('border-cyan-400', 'text-cyan-400');
@@ -1063,6 +1129,7 @@
       }
       if (tab === 'stock') renderInformeReposicion();
       if (tab === 'reportes') initTabReportes();
+      if (tab === 'web') cargarCatalogoWebUI();
       if (tab === 'config') { renderListaUsuarios(); renderSaludSheets(); }
       const mBar = document.getElementById('mobileCartBar');
       if (mBar) {
@@ -1074,7 +1141,7 @@
     async function guardarConfig() {
       state.apiUrl = limpiarApiUrl(document.getElementById('apiUrlInput').value);
       document.getElementById('loginApiUrlInput').value = state.apiUrl;
-      localStorage.setItem('pos_api_url_madre_v3', state.apiUrl);
+      localStorage.setItem('pos_api_url_madre_v6', state.apiUrl);
       showToast('URL guardada. Sincronizando...');
       await cargarDatos();
     }
@@ -1319,6 +1386,14 @@
         state.informes.unshift(inf);
         guardarLocalDemo();
         return { status: 'ok', id: idCj, diferencia: dif, informe: inf };
+      } else if (action === 'eliminarVenta') {
+        if (!state.usuarioActivo || state.usuarioActivo.rol !== 'Admin') {
+          return { status: 'error', message: 'Solo Admin puede borrar ventas' };
+        }
+        state.ventas = state.ventas.filter(v => String(v.ID_Venta) !== String(payload.idVenta));
+        state.informes = state.informes.filter(i => !(String(i.ID_Informe) === String(payload.idVenta) && i.Tipo === 'COBRO'));
+        guardarLocalDemo();
+        return { status: 'ok', idVenta: payload.idVenta };
       }
       guardarLocalDemo();
       return { status: 'ok' };
@@ -1378,6 +1453,7 @@
       renderHistorialInformes();
       renderListaUsuarios();
       renderFiadosPendientes();
+      renderVentasPeriodoAdmin();
       renderMovimientosStock();
       renderDraftCompraConjunta();
     }
@@ -1859,7 +1935,9 @@
             </div>
             <div class="flex items-center gap-1.5">
               <button onclick="cambiarCantCarrito(${idx}, -1)" class="w-8 h-8 bg-gray-800 hover:bg-gray-700 rounded-lg font-bold text-sm active:scale-95">-</button>
-              <span class="w-5 text-center font-bold">${item.cantidad}</span>
+              <input type="number" min="1" value="${item.cantidad}"
+                onchange="setCantCarrito(${idx}, this.value)"
+                class="w-12 h-8 bg-gray-950 border border-gray-700 rounded-lg text-center font-bold text-cyan-300 text-xs focus:outline-none focus:border-cyan-400">
               <button onclick="cambiarCantCarrito(${idx}, 1)" class="w-8 h-8 bg-gray-800 hover:bg-gray-700 rounded-lg font-bold text-sm active:scale-95">+</button>
             </div>
           </div>`;
@@ -1941,7 +2019,7 @@
           sucursal: state.sucursalActiva,
           modalidad: document.getElementById('ventaModalidad').value,
           metodoPago: metodo,
-          estadoPago: metodo === 'Fiado' ? 'PENDIENTE' : 'PAGADO',
+          estadoPago: metodo === 'Consumo Propio' ? 'CONSUMO' : (metodo === 'Fiado' ? 'PENDIENTE' : 'PAGADO'),
           cliente,
           efectivo,
           transferencia,
@@ -2782,7 +2860,12 @@
                 <td class="py-3 px-3 text-center font-bold text-purple-300">${s2}</td>
                 <td class="py-3 px-3 text-center font-extrabold text-white text-base">${stock}</td>
                 <td class="py-3 px-3 text-center font-mono text-gray-300">${min}</td>
-                <td class="py-3 px-4 text-center"><span class="px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap ${badgeClass}">${estado}</span></td>
+                <td class="py-3 px-4 text-center">
+                  <div class="flex items-center justify-center gap-1.5">
+                    <span class="px-2.5 py-1 rounded-md text-[11px] font-bold whitespace-nowrap ${badgeClass}">${estado}</span>
+                    <button type="button" onclick="irAAjustarStock('${escapeHtml(p.ID)}')" class="bg-cyan-900/70 hover:bg-cyan-700 border border-cyan-700/60 px-2 py-1 rounded text-[11px] font-bold text-cyan-200" title="Sumar o editar stock rápido">+ Stock</button>
+                  </div>
+                </td>
               </tr>`;
           }).join('');
         }
@@ -2822,7 +2905,10 @@
                     <strong class="text-sm ${falta > 0 ? 'text-amber-400' : 'text-gray-300'}">${min}</strong>
                   </div>
                 </div>
-                ${falta > 0 ? `<div class="text-[11px] font-semibold text-amber-400">⚠️ Faltan ${falta} para llegar al mínimo</div>` : ''}
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                  ${falta > 0 ? `<span class="text-[11px] font-semibold text-amber-400">⚠️ Faltan ${falta} para llegar al mínimo</span>` : '<span></span>'}
+                  <button type="button" onclick="irAAjustarStock('${escapeHtml(p.ID)}')" class="bg-cyan-900/70 hover:bg-cyan-700 border border-cyan-700/60 px-3 py-1 rounded-lg text-[11px] font-bold text-cyan-200 shrink-0">✏️ Sumar / Editar Stock</button>
+                </div>
               </div>`;
           }).join('');
         }
@@ -3067,6 +3153,9 @@
           <div class="flex gap-1.5 shrink-0">
             <button type="button" onclick="cobrarFiado('${escapeHtml(v.ID_Venta)}', 'Efectivo')" class="bg-emerald-700 hover:bg-emerald-600 px-2.5 py-1.5 rounded font-bold text-white">💵 Ef.</button>
             <button type="button" onclick="cobrarFiado('${escapeHtml(v.ID_Venta)}', 'Transferencia')" class="bg-cyan-700 hover:bg-cyan-600 px-2.5 py-1.5 rounded font-bold text-white">📱 Tr.</button>
+            ${(state.usuarioActivo && state.usuarioActivo.rol === 'Admin')
+              ? `<button type="button" onclick="confirmarBorrarVenta('${escapeHtml(v.ID_Venta)}')" class="bg-rose-950/80 hover:bg-rose-700 border border-rose-800/70 px-2.5 py-1.5 rounded font-bold text-rose-300 hover:text-white" title="Borrar fiado y devolver stock">🗑️</button>`
+              : ''}
           </div>
         </div>`).join('') || '<p class="text-gray-500">No hay ventas fiadas pendientes de cobro.</p>';
     }
@@ -3152,9 +3241,14 @@
               </div>
               <p class="font-medium text-white truncate mt-0.5">${escapeHtml(inf.Resumen)}</p>
             </div>
-            <button onclick="abrirInformePorId('${escapeHtml(inf.ID_Informe)}')" class="bg-gray-800 hover:bg-cyan-700 px-2.5 py-1.5 rounded font-bold text-white shrink-0">
-              📄 PDF
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="abrirInformePorId('${escapeHtml(inf.ID_Informe)}')" class="bg-gray-800 hover:bg-cyan-700 px-2.5 py-1.5 rounded font-bold text-white">
+                📄 PDF
+              </button>
+              ${(state.usuarioActivo && state.usuarioActivo.rol === 'Admin' && inf.Tipo === 'COBRO')
+                ? `<button type="button" onclick="confirmarBorrarVenta('${escapeHtml(inf.ID_Informe)}')" class="bg-rose-950/80 hover:bg-rose-700 border border-rose-800/70 px-2.5 py-1.5 rounded font-bold text-rose-300 hover:text-white" title="Borrar venta y devolver stock">🗑️</button>`
+                : ''}
+            </div>
           </div>`;
       }).join('');
     }
@@ -3455,12 +3549,13 @@
       (state.ventas || []).forEach(v => {
         const f = parseFechaAR(v.Fecha_Hora);
         if (!f || f < desde || f > hasta) return;
+        const est = String(v.Estado_Pago || 'PAGADO').toUpperCase();
+        if (est === 'CONSUMO' || String(v.Metodo_Pago || '').toLowerCase() === 'consumo propio') return;
         cantidadVentas++;
         const tot = Number(v.Total) || 0;
         const gan = Number(v.Ganancia) || 0;
         const ef = Number(v.Efectivo) || 0;
         const tr = Number(v.Transferencia) || 0;
-        const est = String(v.Estado_Pago || 'PAGADO').toUpperCase();
         const suc = String(v.Sucursal || 'Sucursal 1');
 
         totalVendido += tot;
@@ -4034,6 +4129,291 @@
         wrap.classList.remove('flex');
         box.innerHTML = `✨ Detectado como variante <strong>${escapeHtml(variante)}</strong> del producto madre <strong>${escapeHtml(baseMadre)}</strong>. (No hay combos madre nuevos para crear).`;
       }
+    }
+
+
+    // ==================== VER Y BORRAR VENTAS (SOLO ADMIN) ====================
+    function renderVentasPeriodoAdmin() {
+      const cont = document.getElementById('listaVentasPeriodoAdmin');
+      const badge = document.getElementById('contadorVentasPeriodoBadge');
+      if (!cont) return;
+      const esAdmin = state.usuarioActivo && state.usuarioActivo.rol === 'Admin';
+      if (!esAdmin) {
+        cont.innerHTML = '';
+        return;
+      }
+
+      const { ventasPeriodo } = obtenerMovimientosPeriodo();
+      if (badge) badge.textContent = `${ventasPeriodo.length} venta${ventasPeriodo.length === 1 ? '' : 's'}`;
+
+      if (!ventasPeriodo.length) {
+        cont.innerHTML = '<p class="text-gray-500 text-center py-4">No hay ventas pagadas en este período.</p>';
+        return;
+      }
+
+      cont.innerHTML = ventasPeriodo.map(v => `
+        <div class="bg-gray-900 px-3 py-2.5 rounded-lg border border-gray-800 flex items-center justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <strong class="text-emerald-400">$${Number(v.Total || 0).toLocaleString('es-AR')}</strong>
+              <span class="px-1.5 py-0.5 rounded bg-gray-800 text-gray-300 text-[10px]">${escapeHtml(v.Metodo_Pago || '')}</span>
+              <span class="text-[10px] text-cyan-300">${escapeHtml(v.Sucursal || 'Sucursal 1')}</span>
+              <span class="text-[10px] text-gray-500">${escapeHtml(v.Fecha_Hora || '')} · ${escapeHtml(v.Usuario || '')}</span>
+            </div>
+            <p class="text-[11px] text-gray-300 truncate mt-0.5">${escapeHtml(v.Detalle || '')}</p>
+          </div>
+          <button type="button" onclick="confirmarBorrarVenta('${escapeHtml(v.ID_Venta)}')"
+            class="bg-rose-950/80 hover:bg-rose-700 border border-rose-800/70 px-2.5 py-1.5 rounded font-bold text-rose-300 hover:text-white shrink-0"
+            title="Borrar venta y devolver stock">
+            🗑️ Borrar
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function confirmarBorrarVenta(idVenta) {
+      if (!state.usuarioActivo || state.usuarioActivo.rol !== 'Admin') {
+        return showToast('Solo los administradores pueden borrar ventas', true);
+      }
+      const v = state.ventas.find(x => String(x.ID_Venta) === String(idVenta));
+      const infoTxt = v
+        ? `\n• Total: $${Number(v.Total || 0).toLocaleString('es-AR')}\n• Pago: ${v.Metodo_Pago} (${v.Sucursal || 'Sucursal 1'})\n• Detalle: ${v.Detalle || ''}`
+        : '';
+
+      if (!confirm(`¿Borrar definitivamente la venta ${idVenta}?${infoTxt}\n\nEl stock se devolverá automáticamente a la sucursal y se descontará de la caja.`)) {
+        return;
+      }
+
+      try {
+        const res = await postAction('eliminarVenta', {
+          idVenta,
+          usuario: state.usuarioActivo.nombre,
+          rol: state.usuarioActivo.rol
+        });
+        if (res.status === 'ok') {
+          showToast(`Venta ${idVenta} borrada y stock devuelto`);
+          await cargarDatos();
+        } else {
+          showToast('Error: ' + (res.message || 'No se pudo borrar la venta'), true);
+        }
+      } catch (e) {
+        showToast('Error de red al borrar venta', true);
+      }
+    }
+
+
+    // ==================== CANTIDAD EDITABLE EN CARRITO Y ACCESO RÁPIDO A STOCK ====================
+    function setCantCarrito(idx, val) {
+      const n = Math.floor(Number(val));
+      if (!state.carrito[idx]) return;
+      if (isNaN(n) || n <= 0) {
+        state.carrito.splice(idx, 1);
+      } else {
+        state.carrito[idx].cantidad = n;
+      }
+      renderCarrito();
+    }
+
+    function irAAjustarStock(prodId) {
+      const sel = document.getElementById('ajusteSelectProd');
+      const modo = document.getElementById('ajusteModo');
+      const cant = document.getElementById('ajusteCantidad');
+      if (sel) {
+        sel.value = String(prodId);
+        sel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (modo) modo.value = 'sumar';
+      if (cant) {
+        cant.value = '';
+        setTimeout(() => cant.focus(), 300);
+      }
+      showToast('Elegí la cantidad a sumar y tocá Actualizar Stock');
+    }
+
+
+    // ==================== PANEL WEB / TIENDA (SINCRONIZACIÓN CON PANEL PÁGINA WEB) ====================
+    async function cargarCatalogoWebUI() {
+      const cont = document.getElementById('listaWebAdmin');
+      if (!cont) return;
+      if (!state.apiUrl) {
+        cont.innerHTML = '<p class="text-amber-400 text-center py-6">Conectá con Google Sheets para administrar tu página web.</p>';
+        return;
+      }
+      cont.innerHTML = '<p class="text-gray-400 text-center py-6">Cargando catálogo de la web...</p>';
+      try {
+        const res = await postAction('getCatalogoWeb', {});
+        if (res.status === 'ok') {
+          state.webItems = res.items || [];
+          renderCatalogoWebUI();
+        } else {
+          throw new Error(res.message || 'No se pudo leer PANEL PÁGINA WEB');
+        }
+      } catch (e) {
+        cont.innerHTML = `<p class="text-rose-400 text-center py-6">Error: ${escapeHtml(e.message)}</p>`;
+      }
+    }
+
+    function renderCatalogoWebUI() {
+      const cont = document.getElementById('listaWebAdmin');
+      const catSel = document.getElementById('filtroCatWebAdmin');
+      const q = normalizarTexto(document.getElementById('buscarWebAdmin')?.value || '');
+      if (!cont) return;
+
+      const items = state.webItems || [];
+      if (catSel) {
+        const cats = [...new Set(items.map(i => i.categoria).filter(Boolean))].sort();
+        const prev = catSel.value;
+        catSel.innerHTML = '<option value="">Todas las categorías</option>' +
+          cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        if (prev && cats.includes(prev)) catSel.value = prev;
+      }
+      const catFiltro = catSel ? catSel.value : '';
+
+      const filtrados = items.filter(i => {
+        if (catFiltro && i.categoria !== catFiltro) return false;
+        if (q && !normalizarTexto(i.nombre).includes(q) && !normalizarTexto(i.categoria).includes(q)) return false;
+        return true;
+      });
+
+      if (!filtrados.length) {
+        cont.innerHTML = '<p class="text-gray-500 text-center py-6">No hay productos con ese filtro.</p>';
+        return;
+      }
+
+      cont.innerHTML = filtrados.map(i => `
+        <div class="bg-gray-900/90 border ${i.activo ? 'border-gray-800' : 'border-rose-900/60 opacity-65'} rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <strong class="text-sm text-white">${escapeHtml(i.nombre)}</strong>
+              <span class="px-2 py-0.5 rounded bg-gray-800 text-gray-300 text-[10px]">${escapeHtml(i.categoria)}</span>
+              ${i.stock !== null ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold ${i.stock > 0 ? 'bg-emerald-950 text-emerald-300' : 'bg-rose-950 text-rose-300'}">Stock: ${i.stock}</span>` : ''}
+            </div>
+            ${i.sabores ? `<p class="text-[11px] text-cyan-300 mt-1">Sabores disponibles: ${escapeHtml(i.sabores)}</p>` : ''}
+            <p class="text-[10px] text-gray-500 truncate mt-0.5">Foto: ${escapeHtml(i.img || 'Sin foto')}</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <input type="number" min="0" id="webPrecio-${i.row}" value="${i.precio}"
+              class="w-24 bg-gray-950 border border-gray-700 rounded-lg px-2 py-1.5 text-cyan-300 font-bold text-right">
+            <button type="button" onclick="guardarPrecioWebUI(${i.row})" class="bg-cyan-800 hover:bg-cyan-700 px-2.5 py-1.5 rounded-lg font-bold text-white" title="Guardar precio en todas las filas de la web">💾</button>
+            <label class="bg-purple-900/70 hover:bg-purple-700 border border-purple-700/60 px-2.5 py-1.5 rounded-lg font-bold text-purple-200 cursor-pointer" title="Subir foto desde celular/PC a Google Drive">
+              📷 Foto
+              <input type="file" accept="image/*" class="hidden" onchange="subirFotoWebUI(${i.row}, this)">
+            </label>
+            <button type="button" onclick="toggleWebItemUI(${i.row}, ${!i.activo})"
+              class="px-3 py-1.5 rounded-lg font-bold text-white ${i.activo ? 'bg-emerald-700 hover:bg-emerald-600' : 'bg-rose-800 hover:bg-rose-700'}">
+              ${i.activo ? 'ON' : 'OFF'}
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function sincronizarTodoConWeb() {
+      const btn = document.getElementById('btnSyncWeb');
+      btn.disabled = true;
+      btn.textContent = 'Sincronizando...';
+      try {
+        const res = await postAction('sincronizarWeb', {});
+        if (res.status === 'ok') {
+          showToast(`✅ ${res.actualizados || 0} fila(s) sincronizadas en PANEL PÁGINA WEB`);
+          await cargarCatalogoWebUI();
+        } else {
+          throw new Error(res.message || 'Error al sincronizar');
+        }
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔄 Sincronizar Precios, Stock y Sabores';
+      }
+    }
+
+    async function toggleWebItemUI(row, nuevoActivo) {
+      try {
+        const res = await postAction('toggleWebItem', { row, activo: nuevoActivo });
+        if (res.status === 'ok') {
+          const it = state.webItems.find(x => x.row === row);
+          if (it) it.activo = nuevoActivo;
+          renderCatalogoWebUI();
+          showToast(nuevoActivo ? 'Publicado en la web' : 'Ocultado de la web');
+        } else {
+          throw new Error(res.message || 'Error al cambiar estado');
+        }
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      }
+    }
+
+    async function guardarPrecioWebUI(row) {
+      const val = Number(document.getElementById('webPrecio-' + row)?.value);
+      if (isNaN(val) || val < 0) return showToast('Precio inválido', true);
+      try {
+        const res = await postAction('actualizarPrecioWebItem', { row, precio: val });
+        if (res.status === 'ok') {
+          showToast(`✅ Precio actualizado en ${res.actualizadosWeb || 1} fila(s) de la web`);
+          await cargarCatalogoWebUI();
+        } else {
+          throw new Error(res.message || 'Error al guardar precio');
+        }
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      }
+    }
+
+    async function publicarNuevoItemWebUI() {
+      const nombre = document.getElementById('webNewNombre').value.trim();
+      const precio = Number(document.getElementById('webNewPrecio').value) || 0;
+      const categoria = document.getElementById('webNewCat').value;
+      if (!nombre) return showToast('Escribí el nombre del producto o combo', true);
+
+      const btn = document.getElementById('btnPublicarWeb');
+      btn.disabled = true;
+      try {
+        const res = await postAction('publicarItemEnWeb', { nombre, precio, categoria, img: '' });
+        if (res.status === 'ok') {
+          showToast(`✅ "${nombre}" publicado en la web`);
+          document.getElementById('webNewNombre').value = '';
+          document.getElementById('webNewPrecio').value = '';
+          await cargarCatalogoWebUI();
+        } else {
+          throw new Error(res.message || 'Error al publicar');
+        }
+      } catch (e) {
+        showToast('Error: ' + e.message, true);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function subirFotoWebUI(row, inputEl) {
+      const file = inputEl.files && inputEl.files[0];
+      if (!file) return;
+      showToast('Subiendo foto a Google Drive...');
+
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          const res = await postAction('subirFotoWebDrive', {
+            row,
+            base64: reader.result,
+            mimeType: file.type || 'image/jpeg',
+            fileName: file.name || `foto_${row}.jpg`
+          });
+          if (res.status === 'ok') {
+            const it = state.webItems.find(x => x.row === row);
+            if (it) it.img = res.url;
+            renderCatalogoWebUI();
+            showToast('✅ Foto subida a Drive y guardada en la web');
+          } else {
+            throw new Error(res.message || 'No se pudo subir la foto');
+          }
+        } catch (e) {
+          showToast('Error al subir foto: ' + e.message, true);
+        } finally {
+          inputEl.value = '';
+        }
+      };
+      reader.readAsDataURL(file);
     }
 
   </script>
